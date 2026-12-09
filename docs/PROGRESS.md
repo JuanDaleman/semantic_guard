@@ -6,7 +6,7 @@
 | Arquitectura, lenguaje y flujo Git | Arquitectura | VALIDADO | Documentación rectora de la preparación. |
 | Contratos AST / símbolos / CFG / simbólico | Arquitectura | VALIDADO | Serialización, inmutabilidad y validación de forma comprobadas con pytest. |
 | Seis fixtures CFG y suite de contrato | Arquitectura | VALIDADO | Suite de contratos con 22 pruebas satisfactorias. Los veredictos de los pares se comprobarán con B1. |
-| Gramática ANTLR / AST | Desarrollador 1 · A1 | PENDIENTE | Gramática `MiniJava.g4`, Visitor y diagnósticos. |
+| Gramática ANTLR / AST | Desarrollador 1 · A1 | VALIDADO | Coordenadas verificadas con CR, LF y CRLF. Generación con ANTLR 4.13.2 e importación en copia limpia. `python -m pytest -q` → copia limpia `62 passed in 0.25s`, raíz `62 passed in 0.30s`. Artefactos excluidos de Git. |
 | Semántica | Desarrollador 1 | PENDIENTE | Resolución, tipos e inicialización. |
 | CFG y DOT | Desarrollador 1 | PENDIENTE | Constructor y visualización. |
 | Transformaciones y regeneración Java | Desarrollador 1 | PENDIENTE | Refactorizaciones sujetas a comparación. |
