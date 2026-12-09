@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "function_name": "isAdult",
+  "return_type": "boolean",
+  "parameters": [
+    {
+      "kind": "ParamNode",
+      "line": 1,
+      "column": 16,
+      "name": "age",
+      "value_type": "int",
+      "symbol_id": "s_age"
+    }
+  ],
+  "entry_block_id": "entry",
+  "exit_block_ids": [
+    "entry"
+  ],
+  "blocks": [
+    {
+      "block_id": "entry",
+      "instructions": [
+        {
+          "kind": "ReturnStmtNode",
+          "line": 2,
+          "column": 2,
+          "value": {
+            "kind": "BinaryExprNode",
+            "line": 2,
+            "column": 9,
+            "operator": ">",
+            "left": {
+              "kind": "VarRefNode",
+              "line": 2,
+              "column": 9,
+              "name": "age",
+              "symbol_id": "s_age"
+            },
+            "right": {
+              "kind": "LiteralNode",
+              "line": 2,
+              "column": 15,
+              "value": 18
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "edges": [],
+  "symbol_table": {
+    "scopes": [
+      {
+        "scope_id": "function",
+        "parent_scope_id": null
+      }
+    ],
+    "symbols": [
+      {
+        "symbol_id": "s_age",
+        "name": "age",
+        "value_type": "int",
+        "kind": "PARAMETER",
+        "scope_id": "function",
+        "line": 1,
+        "column": 16
+      }
+    ]
+  }
+}

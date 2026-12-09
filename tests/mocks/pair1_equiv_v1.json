@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "function_name": "max",
+  "return_type": "int",
+  "parameters": [
+    {
+      "kind": "ParamNode",
+      "line": 1,
+      "column": 8,
+      "name": "a",
+      "value_type": "int",
+      "symbol_id": "s_a"
+    },
+    {
+      "kind": "ParamNode",
+      "line": 1,
+      "column": 15,
+      "name": "b",
+      "value_type": "int",
+      "symbol_id": "s_b"
+    }
+  ],
+  "entry_block_id": "entry",
+  "exit_block_ids": [
+    "then",
+    "else"
+  ],
+  "blocks": [
+    {
+      "block_id": "entry",
+      "instructions": []
+    },
+    {
+      "block_id": "then",
+      "instructions": [
+        {
+          "kind": "ReturnStmtNode",
+          "line": 3,
+          "column": 4,
+          "value": {
+            "kind": "VarRefNode",
+            "line": 3,
+            "column": 11,
+            "name": "a",
+            "symbol_id": "s_a"
+          }
+        }
+      ]
+    },
+    {
+      "block_id": "else",
+      "instructions": [
+        {
+          "kind": "ReturnStmtNode",
+          "line": 5,
+          "column": 4,
+          "value": {
+            "kind": "VarRefNode",
+            "line": 5,
+            "column": 11,
+            "name": "b",
+            "symbol_id": "s_b"
+          }
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source_block_id": "entry",
+      "target_block_id": "then",
+      "edge_type": "TRUE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 2,
+        "column": 6,
+        "operator": ">",
+        "left": {
+          "kind": "VarRefNode",
+          "line": 2,
+          "column": 6,
+          "name": "a",
+          "symbol_id": "s_a"
+        },
+        "right": {
+          "kind": "VarRefNode",
+          "line": 2,
+          "column": 10,
+          "name": "b",
+          "symbol_id": "s_b"
+        }
+      }
+    },
+    {
+      "source_block_id": "entry",
+      "target_block_id": "else",
+      "edge_type": "FALSE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 2,
+        "column": 6,
+        "operator": ">",
+        "left": {
+          "kind": "VarRefNode",
+          "line": 2,
+          "column": 6,
+          "name": "a",
+          "symbol_id": "s_a"
+        },
+        "right": {
+          "kind": "VarRefNode",
+          "line": 2,
+          "column": 10,
+          "name": "b",
+          "symbol_id": "s_b"
+        }
+      }
+    }
+  ],
+  "symbol_table": {
+    "scopes": [
+      {
+        "scope_id": "function",
+        "parent_scope_id": null
+      }
+    ],
+    "symbols": [
+      {
+        "symbol_id": "s_a",
+        "name": "a",
+        "value_type": "int",
+        "kind": "PARAMETER",
+        "scope_id": "function",
+        "line": 1,
+        "column": 8
+      },
+      {
+        "symbol_id": "s_b",
+        "name": "b",
+        "value_type": "int",
+        "kind": "PARAMETER",
+        "scope_id": "function",
+        "line": 1,
+        "column": 15
+      }
+    ]
+  }
+}

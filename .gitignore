@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+
+# Salida generada por ANTLR.
+src/parser/generated/*
+!src/parser/generated/__init__.py
+src/parser/MiniJavaLexer.py
+src/parser/MiniJavaParser.py
+src/parser/MiniJavaListener.py
+src/parser/MiniJavaVisitor.py
+*.interp
+*.tokens
+
+# Visualizaciones generadas.
+*.dot
+*.png

@@ -1,0 +1,294 @@
+{
+  "schema_version": 1,
+  "function_name": "adjust",
+  "return_type": "int",
+  "parameters": [
+    {
+      "kind": "ParamNode",
+      "line": 1,
+      "column": 11,
+      "name": "n",
+      "value_type": "int",
+      "symbol_id": "s_n"
+    },
+    {
+      "kind": "ParamNode",
+      "line": 1,
+      "column": 18,
+      "name": "bump",
+      "value_type": "boolean",
+      "symbol_id": "s_bump"
+    }
+  ],
+  "entry_block_id": "entry",
+  "exit_block_ids": [
+    "exit"
+  ],
+  "blocks": [
+    {
+      "block_id": "entry",
+      "instructions": [
+        {
+          "kind": "VarDeclNode",
+          "line": 2,
+          "column": 2,
+          "name": "x",
+          "value_type": "int",
+          "initializer": {
+            "kind": "VarRefNode",
+            "line": 2,
+            "column": 10,
+            "name": "n",
+            "symbol_id": "s_n"
+          },
+          "symbol_id": "s_x"
+        }
+      ]
+    },
+    {
+      "block_id": "nested",
+      "instructions": []
+    },
+    {
+      "block_id": "plus",
+      "instructions": [
+        {
+          "kind": "AssignStmtNode",
+          "line": 5,
+          "column": 6,
+          "target": {
+            "kind": "VarRefNode",
+            "line": 5,
+            "column": 6,
+            "name": "x",
+            "symbol_id": "s_x"
+          },
+          "value": {
+            "kind": "BinaryExprNode",
+            "line": 5,
+            "column": 10,
+            "operator": "+",
+            "left": {
+              "kind": "VarRefNode",
+              "line": 5,
+              "column": 10,
+              "name": "n",
+              "symbol_id": "s_n"
+            },
+            "right": {
+              "kind": "LiteralNode",
+              "line": 5,
+              "column": 14,
+              "value": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "block_id": "minus",
+      "instructions": [
+        {
+          "kind": "AssignStmtNode",
+          "line": 7,
+          "column": 6,
+          "target": {
+            "kind": "VarRefNode",
+            "line": 7,
+            "column": 6,
+            "name": "x",
+            "symbol_id": "s_x"
+          },
+          "value": {
+            "kind": "BinaryExprNode",
+            "line": 7,
+            "column": 10,
+            "operator": "-",
+            "left": {
+              "kind": "VarRefNode",
+              "line": 7,
+              "column": 10,
+              "name": "n",
+              "symbol_id": "s_n"
+            },
+            "right": {
+              "kind": "LiteralNode",
+              "line": 7,
+              "column": 14,
+              "value": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "block_id": "zero",
+      "instructions": [
+        {
+          "kind": "AssignStmtNode",
+          "line": 10,
+          "column": 4,
+          "target": {
+            "kind": "VarRefNode",
+            "line": 10,
+            "column": 4,
+            "name": "x",
+            "symbol_id": "s_x"
+          },
+          "value": {
+            "kind": "LiteralNode",
+            "line": 10,
+            "column": 8,
+            "value": 0
+          }
+        }
+      ]
+    },
+    {
+      "block_id": "exit",
+      "instructions": [
+        {
+          "kind": "ReturnStmtNode",
+          "line": 12,
+          "column": 2,
+          "value": {
+            "kind": "VarRefNode",
+            "line": 12,
+            "column": 9,
+            "name": "x",
+            "symbol_id": "s_x"
+          }
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source_block_id": "entry",
+      "target_block_id": "nested",
+      "edge_type": "TRUE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 3,
+        "column": 6,
+        "operator": ">",
+        "left": {
+          "kind": "VarRefNode",
+          "line": 3,
+          "column": 6,
+          "name": "n",
+          "symbol_id": "s_n"
+        },
+        "right": {
+          "kind": "LiteralNode",
+          "line": 3,
+          "column": 10,
+          "value": 0
+        }
+      }
+    },
+    {
+      "source_block_id": "entry",
+      "target_block_id": "zero",
+      "edge_type": "FALSE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 3,
+        "column": 6,
+        "operator": ">",
+        "left": {
+          "kind": "VarRefNode",
+          "line": 3,
+          "column": 6,
+          "name": "n",
+          "symbol_id": "s_n"
+        },
+        "right": {
+          "kind": "LiteralNode",
+          "line": 3,
+          "column": 10,
+          "value": 0
+        }
+      }
+    },
+    {
+      "source_block_id": "nested",
+      "target_block_id": "plus",
+      "edge_type": "TRUE",
+      "condition": {
+        "kind": "VarRefNode",
+        "line": 4,
+        "column": 8,
+        "name": "bump",
+        "symbol_id": "s_bump"
+      }
+    },
+    {
+      "source_block_id": "nested",
+      "target_block_id": "minus",
+      "edge_type": "FALSE",
+      "condition": {
+        "kind": "VarRefNode",
+        "line": 4,
+        "column": 8,
+        "name": "bump",
+        "symbol_id": "s_bump"
+      }
+    },
+    {
+      "source_block_id": "plus",
+      "target_block_id": "exit",
+      "edge_type": "UNCONDITIONAL",
+      "condition": null
+    },
+    {
+      "source_block_id": "minus",
+      "target_block_id": "exit",
+      "edge_type": "UNCONDITIONAL",
+      "condition": null
+    },
+    {
+      "source_block_id": "zero",
+      "target_block_id": "exit",
+      "edge_type": "UNCONDITIONAL",
+      "condition": null
+    }
+  ],
+  "symbol_table": {
+    "scopes": [
+      {
+        "scope_id": "function",
+        "parent_scope_id": null
+      }
+    ],
+    "symbols": [
+      {
+        "symbol_id": "s_n",
+        "name": "n",
+        "value_type": "int",
+        "kind": "PARAMETER",
+        "scope_id": "function",
+        "line": 1,
+        "column": 11
+      },
+      {
+        "symbol_id": "s_bump",
+        "name": "bump",
+        "value_type": "boolean",
+        "kind": "PARAMETER",
+        "scope_id": "function",
+        "line": 1,
+        "column": 18
+      },
+      {
+        "symbol_id": "s_x",
+        "name": "x",
+        "value_type": "int",
+        "kind": "LOCAL",
+        "scope_id": "function",
+        "line": 2,
+        "column": 2
+      }
+    ]
+  }
+}
