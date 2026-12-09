@@ -4,13 +4,14 @@ La definición académica está en [project_definition.md](../project_definition
 
 ~~~mermaid
 flowchart LR
-    Java --> ANTLR --> AST --> SymbolTable --> CFG --> SymbolicEngine --> Z3
-    Z3 -->|Testigo| Replay[Validación concreta] --> JUnit
-    AST --> Transformer --> Java
-    AST --> DOT
-    CFG --> DOT
-    Z3 --> Report[Reporte]
-    Replay --> Report
+    UI[Workbench Streamlit] -->|v1 y v2 o solicitud de propuesta| CLI[Fachada CLI]
+    CLI --> A1[A1 Parser] --> A2[A2 Semántica] --> A3[A3 CFG]
+    A2 --> A4[A4 Transformer]
+    A4 -->|Fuente propuesta| A1
+    A3 --> B1[B1 Exploración SSA y comparación Z3]
+    B1 -->|Testigo reproducido en Java| B2[B2 JUnit]
+    A1 & A2 & A3 & A4 & B1 & B2 --> R[PipelineReport de la fachada]
+    R --> UI
 ~~~
 
 | Módulo | Responsabilidad |
@@ -22,7 +23,30 @@ flowchart LR
 | `src/symbolic` | Explorar el CFG, construir condiciones de camino y producir resultados simbólicos serializables. |
 | `src/solver` | Traducir términos propios a Z3, verificar factibilidad y diferencias, extraer testigos y verificar su reproducción concreta en el modelo. |
 | `src/testgen` | Emitir JUnit 5 con el valor o excepción de la versión de referencia cuando un testigo se reproduce en Java. |
-| `src/cli` | Orquestar etapas y reportar errores, evidencias y límites. La extensión opcional de VS Code consumirá la CLI. |
+| `src/cli/` | Fachada de integración y punto de entrada desde terminal. |
+| `src/ui/` | SemanticGuard Workbench en Streamlit. Consume la API pública de la fachada. |
+
+## Capa de Orquestación y Visualización Web
+
+En la etapa final, `src/cli/` coordinará A1–A4 y B1–B2 mediante sus interfaces públicas. En una comparación directa procesará v1 y v2. En una refactorización solicitará una propuesta a A4 y usará los CFG del original y de la fuente regenerada para la comparación. B2 aportará el archivo JUnit cuando exista un testigo reproducible en Java.
+
+La fachada devolverá un `PipelineReport` serializable a JSON. Para cada versión reunirá la fuente, los artefactos disponibles de cada etapa (AST, tabla de símbolos, CFG y textos DOT), las rutas con sus condiciones, enlaces SSA y resultados terminales. El informe incluirá la propuesta cuando corresponda, el veredicto, las razones de incertidumbre o el contraejemplo con los resultados de ambas versiones y, cuando B2 genere una prueba, su nombre y contenido. Ante errores léxicos, sintácticos o semánticos, la fachada recogerá la etapa, la versión, la ubicación y la causa. Devolverá los artefactos ya obtenidos e identificará las etapas omitidas, sin propagar excepciones no controladas a la interfaz.
+
+`src/ui/` presentará dos editores lado a lado para v1 y v2 o la propuesta regenerada. Consumirá exclusivamente `src/cli/`. A partir del informe, Streamlit renderizará de forma nativa los textos Graphviz DOT de AST y CFG, permitirá seleccionar caminos y examinar sus condiciones y versiones SSA, mostrará el veredicto de Z3 y su evidencia, y ofrecerá la descarga directa del `*Test.java` generado. Si una etapa falla, el usuario podrá localizar el diagnóstico en la versión correspondiente.
+
+### Estructura prevista
+
+~~~text
+src/
+  contracts/                      Modelos compartidos
+  parser/  semantics/  cfg/        A1–A3
+  transformer/                    A4
+  symbolic/  solver/  testgen/     B1–B2
+  cli/                            Orquestación y PipelineReport
+  ui/                             Workbench en Streamlit
+~~~
+
+Una extensión para VS Code queda como posible cliente futuro de la fachada.
 
 ## Frontera CFG
 

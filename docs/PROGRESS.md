@@ -13,6 +13,6 @@
 | Motor simbólico y SSA | Desarrollador 2 · B1a | VALIDADO | Exploración acíclica y SSA por camino verificadas con los seis CFG, cortocircuito, excepciones y serialización. `python -m pytest -q tests/unit/test_symbolic.py` → 28 pasaron en 0.13 s. `python -m pytest -q` → 181 pasaron en 0.53 s. |
 | Comparador Z3 y validación concreta | Desarrollador 2 · B1 | PENDIENTE | Veredictos, testigos y manejo de incertidumbre. |
 | Generador JUnit 5 | Desarrollador 2 | PENDIENTE | Pruebas de regresión reproducibles en Java. |
-| CLI | Desarrollador 2 | PENDIENTE | Punto de composición e informes. |
-| Extensión VS Code | Desarrollador 2 | PENDIENTE | Opcional para la Fase 3. |
+| Fachada CLI e Integración (`src/cli/`) | Desarrollador 2 | PENDIENTE | Orquestación de A1–A4 y B1–B2, diagnósticos y PipelineReport. |
+| Interfaz Web Workbench (`src/ui/`) | Desarrollador 2 | PENDIENTE | Streamlit sobre la fachada, inspección de artefactos y descarga de JUnit. |
 

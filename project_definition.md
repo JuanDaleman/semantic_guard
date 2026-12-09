@@ -130,7 +130,7 @@ El sistema recibirá código fuente escrito en un subconjunto de Java y realizar
 
 Adicionalmente, el sistema podrá realizar determinadas transformaciones automáticas sobre el código fuente y evaluar si estas conservan el comportamiento de la implementación original.
 
-La herramienta estará diseñada como un motor independiente de la interfaz de usuario, permitiendo su utilización desde una aplicación de línea de comandos y, posteriormente, desde una extensión para un entorno de desarrollo integrado.
+La herramienta estará diseñada como un motor independiente de la interfaz de usuario, permitiendo su utilización desde una aplicación de línea de comandos y desde SemanticGuard Workbench, una interfaz web en Streamlit que consume la fachada de orquestación.
 
 ### 4.1. Propuesta de valor
 
@@ -1182,8 +1182,8 @@ flowchart TD
     end
 
     subgraph Presentation
-        P[CLI]
-        Q[IDE Extension - Optional]
+        P[Fachada CLI y PipelineReport]
+        Q[Workbench Streamlit]
     end
 
     A --> B
@@ -1198,7 +1198,7 @@ flowchart TD
     N --> O
     L --> O
     O --> P
-    O --> Q
+    P --> Q
 ```
 
 ### 12.1. Frontend del lenguaje
@@ -1263,7 +1263,7 @@ La capa de presentación permitirá al usuario interactuar con el motor.
 
 Inicialmente se implementará una interfaz de línea de comandos.
 
-Posteriormente, podrá desarrollarse una extensión para Visual Studio Code que reutilice las funcionalidades del motor sin modificar su lógica interna.
+El Workbench en Streamlit consumirá exclusivamente la fachada de integración. Una extensión para VS Code podrá reutilizarla en el futuro.
 
 ---
 
@@ -1289,7 +1289,7 @@ Posteriormente, podrá desarrollarse una extensión para Visual Studio Code que 
 | Test Generator | Generar pruebas unitarias | Propia |
 | Report Generator | Presentar resultados | Propia |
 | CLI | Proporcionar interacción mediante terminal | Propia |
-| IDE Extension | Integrar el sistema con VS Code | Propia, opcional |
+| SemanticGuard Workbench | Visualizar los resultados del pipeline y descargar pruebas JUnit | Python con Streamlit |
 
 Esta distribución permite establecer claramente que ANTLR y Z3 serán herramientas de apoyo.
 
@@ -1782,29 +1782,11 @@ semanticguard compare original.java modified.java --format json
 
 Los comandos anteriores representan una propuesta de interfaz y podrán modificarse durante la etapa de diseño.
 
-### 17.2. Extensión para Visual Studio Code
+### 17.2. SemanticGuard Workbench
 
-Como ampliación del proyecto, se propone desarrollar una extensión para Visual Studio Code.
+En la etapa final, la fachada de orquestación en `src/cli/` devolverá un `PipelineReport` serializable con artefactos intermedios, diagnósticos y resultados. La interfaz web en Python y Streamlit (`src/ui/`) consumirá exclusivamente esa fachada.
 
-La extensión deberá actuar como una interfaz gráfica sobre el motor de análisis.
-
-Sus posibles funcionalidades serán:
-
-- Seleccionar funciones para su análisis.
-- Comparar versiones de una función.
-- Visualizar diagnósticos directamente sobre el editor.
-- Mostrar contraejemplos.
-- Mostrar condiciones de camino.
-- Visualizar grafos de flujo de control.
-- Proponer refactorizaciones.
-- Mostrar el código original y transformado.
-- Generar archivos de pruebas.
-- Consultar resultados anteriores.
-- Comparar el código actual con versiones almacenadas en Git.
-
-La extensión no será responsable de realizar directamente el análisis semántico.
-
-La lógica deberá permanecer dentro del motor independiente.
+El usuario podrá editar las dos versiones lado a lado o inspeccionar la propuesta refactorizada, visualizar AST y CFG en formato Graphviz DOT, explorar las rutas y sus versiones SSA, consultar el veredicto y el contraejemplo de Z3 y descargar el archivo `*Test.java` cuando esté disponible. Una extensión para VS Code queda como ampliación futura.
 
 ---
 
@@ -1823,8 +1805,7 @@ La lógica deberá permanecer dentro del motor independiente.
 | Graphviz | Visualización de AST y CFG |
 | Git | Control de versiones |
 | GitHub | Gestión del repositorio |
-| TypeScript | Desarrollo de la extensión opcional |
-| VS Code Extension API | Integración con el IDE |
+| Streamlit | Interfaz web en Python que presenta los artefactos del PipelineReport |
 | FastAPI | Exposición opcional del motor mediante una API |
 
 ### 18.1. Justificación de Python
@@ -1888,7 +1869,7 @@ SemanticGuard/
 │   └── generate_parser.py
 │
 ├── src/
-│   └── semanticguard/
+│   ├── semanticguard/
 │       ├── __init__.py
 │       │
 │       ├── frontend/
@@ -1928,9 +1909,8 @@ SemanticGuard/
 │       │   ├── configuration.py
 │       │   └── analysis_result.py
 │       │
-│       └── cli/
-│           ├── commands.py
-│           └── main.py
+│   ├── cli/                 # Fachada de integración
+│   └── ui/                  # Workbench en Streamlit
 │
 ├── tests/
 │   ├── unit/
@@ -1947,11 +1927,9 @@ SemanticGuard/
 │   ├── boundary_cases/
 │   └── invalid_programs/
 │
-├── benchmarks/
-│   ├── datasets/
-│   └── results/
-│
-└── vscode-extension/
+└── benchmarks/
+    ├── datasets/
+    └── results/
 ```
 
 Esta estructura representa una organización preliminar.
@@ -2319,7 +2297,7 @@ Motor de refactorización validada.
 Actividades:
 
 - Integrar los componentes.
-- Implementar la interfaz CLI.
+- Una vez integrados A1–A4 y B1–B2 en `main`, implementar la fachada CLI y el Workbench en Streamlit.
 - Generar reportes.
 - Construir el conjunto de evaluación.
 - Medir el rendimiento.
@@ -2367,7 +2345,7 @@ Funcionalidades avanzadas según la disponibilidad y el alcance restante del pro
 | Reportes | Alta |
 | Interfaz CLI | Alta |
 | Visualización avanzada | Media |
-| Extensión de VS Code | Opcional |
+| Workbench en Streamlit | Etapa final de integración |
 | Integración con Git | Opcional |
 | Soporte para ciclos | Opcional |
 | DSL de refactorización | Opcional |

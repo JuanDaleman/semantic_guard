@@ -5,11 +5,15 @@ La división 50/50 se organiza en dos bloques con entregas independientes. A pro
 | Bloque | Carpetas de implementación |
 | --- | --- |
 | A · Desarrollador 1 | `src/parser/`, `src/semantics/`, `src/cfg/`, `src/transformer/` |
-| B · Desarrollador 2 | `src/symbolic/`, `src/solver/`, `src/testgen/`, `src/cli/` y `vscode-extension/` cuando empiece esa fase |
+| B · Desarrollador 2 | `src/symbolic/`, `src/solver/`, `src/testgen/`, `src/cli/` y `src/ui/` cuando empiece esa fase |
 
 Cada encargo asigna una carpeta de implementación por módulo. A1 escribe en `src/parser/`. B1 coordina dos módulos con fronteras separadas: el trabajo del motor escribe en `src/symbolic/` y el del comparador en `src/solver/`. B1 mantiene la traducción y las consultas Z3 en el comparador. El único cruce A→B del núcleo es el CFG, con la excepción de la CLI como punto de composición. Para verificar la viabilidad durante la exploración, el motor puede recibir una función del adaptador mediante inyección y evita importar un módulo de Z3 o del frontend.
 
 Las excepciones de escritura son los archivos propios en `tests/unit/`, los tests de integración acordados por ambos bloques y las filas propias de `docs/PROGRESS.md`. Solo Arquitectura edita `tests/unit/test_contracts.py` y `tests/mocks/`. Para reproducir un caso adicional, usar un fixture local de la prueba o proponer su incorporación a los fixtures compartidos.
+
+## Etapa final de integración
+
+El trabajo en `src/cli/` y `src/ui/` empezará únicamente cuando A1–A4 y B1–B2 estén integrados en `main`. El responsable de la fachada compondrá las interfaces públicas y verificará el `PipelineReport` tanto con entradas válidas como con diagnósticos parciales. El responsable del Workbench consumirá exclusivamente esa fachada y probará la visualización del informe y la descarga de JUnit. Cada entrega escribe en su propia carpeta, con las excepciones de pruebas y progreso indicadas arriba. Los cambios algorítmicos que requiera la integración corresponden al módulo propietario.
 
 ## Git
 
