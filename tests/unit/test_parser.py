@@ -74,7 +74,7 @@ boolean f(int a, boolean b) {
 
 @pytest.mark.parametrize("source", [
     "", "int f() {} extra", "int while() {}", "int f(int[] a) {}",
-    "int f(){ while(true) {} }", "int f(){for(;;){} }", "int f(){return a[0];}",
+    "int f(){return a[0];}",
     "int f(){return g();}", "int f(){if(true) return 1;}",
     "int f(){if(true) {} else return 0;}",
     *[f"int f(){{return {e};}}" for e in (

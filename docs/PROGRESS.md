@@ -22,7 +22,7 @@
 | Entrega | Responsable | Estado | Evidencia o dependencia |
 | --- | --- | --- | --- |
 | P2-0 · Contratos y fixtures | Arquitectura | VALIDADO | [Contrato y oráculos](CONTRATO_CFG_V2.md). Contratos: 53 pruebas aprobadas. Suite completa: 257 aprobadas en 51.69 s (base: 226). |
-| A2.1 · Parser y normalización | Desarrollador 1 | PENDIENTE | Puede comenzar desde P2-0. |
+| A2.1 · Parser y normalización | Desarrollador 1 | VALIDADO | ANTLR 4.13.2 regenerado en una copia limpia. Coordenadas sintéticas documentadas en el Visitor. Base P2-0: 257 aprobadas. Los dos programas válidos de A1 se trasladaron a pruebas positivas del AST. `python -m pytest -q` → 278 aprobadas en 44.22 s. |
 | A2.2 · Semántica de ciclos | Desarrollador 1 | PENDIENTE | AST acordado. |
 | A2.3 · CFG y DOT | Desarrollador 1 | PENDIENTE | CFG v2 y AST resuelto. |
 | A2.4 · Regeneración | Desarrollador 1 | PENDIENTE | AST normalizado. |
