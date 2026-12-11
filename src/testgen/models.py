@@ -35,6 +35,10 @@ class MethodSignature(JsonModel):
     modified_function_name: str | None = None
 
 
+def _regression_method_name(class_name: str) -> str:
+    return f"regressionFor{class_name.removesuffix('RegressionTest')}"
+
+
 @dataclass(frozen=True)
 class GeneratedJUnitTest(JsonModel):
     file_name: str

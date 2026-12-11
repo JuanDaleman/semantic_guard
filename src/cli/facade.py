@@ -304,12 +304,13 @@ def compare_sources(
                 highlighted_cfg_dot=render_highlighted_cfg_dot(mod_cfg, mod_trace),
             )
             if generate_test:
+                assert orig_fe.semantic is not None and mod_fe.semantic is not None
                 sig = signature_from_cfg(orig_cfg, mod_cfg)
                 testgen_result = generate_regression_test(
                     witness,
                     sig,
-                    original_source,
-                    modified_source,
+                    orig_fe.semantic,
+                    mod_fe.semantic,
                 )
             else:
                 skipped = ("testgen",)
@@ -431,6 +432,18 @@ def refactor_source(
             cfg=chosen.original_cfg,
             cfg_dot=cfg_to_dot(chosen.original_cfg),
         )
+        if mod_fe.semantic is None:
+            return PipelineReport(
+                mode=PipelineMode.REFACTOR,
+                status=ReportStatus.INVALID_INPUT,
+                original=orig_artifacts,
+                modified=mod_fe.artifacts,
+                function_name=chosen.function_name,
+                diagnostics=mod_fe.diagnostics,
+                proposals=summaries,
+                selected_proposal_index=proposal_index,
+                skipped_stages=_skipped_after(mod_fe.failed_stage),
+            )
         mod_artifacts = replace(
             mod_fe.artifacts,
             function_name=chosen.transformed_cfg.function_name,
@@ -470,8 +483,8 @@ def refactor_source(
                 testgen_result = generate_regression_test(
                     witness,
                     sig,
-                    source,
-                    chosen.source,
+                    orig_fe.semantic,
+                    mod_fe.semantic,
                 )
                 skipped = ()
 

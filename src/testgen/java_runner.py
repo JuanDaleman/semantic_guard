@@ -7,15 +7,20 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 
-from src.contracts.ast_nodes import ValueType
+from src.contracts.ast_nodes import ProgramNode, ValueType
 from src.contracts.symbolic_models import ConcreteException, ConcreteReturn
+from src.parser import parse
+from src.semantics import SemanticResult, analyze
+from src.transformer import generate_source
 
 from .models import (
     GeneratedJUnitTest,
     JavaExecutionOutcome,
     JUnitRunResult,
     JUnitRunStatus,
+    _regression_method_name,
 )
 
 JAVA_INT_MIN = -2_147_483_648
@@ -122,6 +127,34 @@ def wrap_target_class(source: str, class_name: str = "Target") -> str:
     return f"public class {class_name} {{\n{indented}\n}}\n"
 
 
+class _InvalidTarget(ValueError):
+    pass
+
+
+def _regenerate_target(
+    source: str | SemanticResult,
+    version: str,
+    function_name: str | None = None,
+) -> str:
+    """Regenerate a selected method, or the unit that a JUnit test calls."""
+    checked = source
+    if isinstance(source, str):
+        parsed = parse(source)
+        checked = analyze(parsed) if isinstance(parsed, ProgramNode) else parsed
+        if not isinstance(checked, SemanticResult):
+            raise _InvalidTarget("\n".join(
+                f"{version}: {issue.phase} ({issue.line}:{issue.column}): {issue.message}"
+                for issue in checked
+            ))
+
+    if function_name is None:
+        return generate_source(checked.program)
+    for method in checked.program.functions:
+        if method.name == function_name:
+            return generate_source(method)
+    raise _InvalidTarget(f"{version}: selection: method {function_name!r} was not found")
+
+
 def _build_driver(
     class_name: str,
     function_name: str,
@@ -159,6 +192,26 @@ def run_java_method(
     timeout_s: float = 10.0,
 ) -> JavaExecutionOutcome:
     """Compile and run one MiniJava method in an isolated temporary directory."""
+    try:
+        regenerated = _regenerate_target(source, "target", function_name)
+    except _InvalidTarget as exc:
+        return JavaExecutionOutcome("COMPILATION_ERROR", diagnostic=str(exc))
+    return _run_regenerated_method(
+        regenerated, function_name, parameter_types, return_type, inputs,
+        class_name=class_name, timeout_s=timeout_s,
+    )
+
+
+def _run_regenerated_method(
+    regenerated: str,
+    function_name: str,
+    parameter_types: tuple[ValueType, ...],
+    return_type: ValueType,
+    inputs: tuple[int | bool, ...],
+    *,
+    class_name: str,
+    timeout_s: float,
+) -> JavaExecutionOutcome:
     binaries = find_jdk_binaries()
     if binaries is None:
         return JavaExecutionOutcome(
@@ -171,7 +224,7 @@ def run_java_method(
         workdir = Path(tmp)
         target_file = workdir / f"{class_name}.java"
         driver_file = workdir / "SemanticGuardDriver.java"
-        target_file.write_text(wrap_target_class(source, class_name), encoding="utf-8")
+        target_file.write_text(wrap_target_class(regenerated, class_name), encoding="utf-8")
         driver_file.write_text(
             _build_driver(class_name, function_name, inputs, parameter_types, return_type),
             encoding="utf-8",
@@ -179,7 +232,7 @@ def run_java_method(
 
         try:
             compile_proc = subprocess.run(
-                [str(javac_bin), str(target_file), str(driver_file)],
+                [str(javac_bin), "-encoding", "UTF-8", str(target_file), str(driver_file)],
                 cwd=workdir,
                 capture_output=True,
                 text=True,
@@ -248,6 +301,63 @@ def run_java_method(
         )
 
 
+def _read_junit_result(
+    report: Path, class_name: str, run: subprocess.CompletedProcess[str],
+) -> JUnitRunResult:
+    method_name = _regression_method_name(class_name)
+    identity = f"{class_name}#{method_name}()"
+
+    def result(status: JUnitRunStatus, detail: str) -> JUnitRunResult:
+        return JUnitRunResult(status, run.returncode, run.stdout, run.stderr, f"{identity}: {detail}")
+
+    try:
+        suite = ET.parse(report).getroot()
+    except (OSError, ET.ParseError) as exc:
+        return result(JUnitRunStatus.INFRASTRUCTURE_ERROR, f"Cannot read JUnit report: {exc}")
+
+    cases = suite.findall("testcase")
+    if not cases:
+        return result(JUnitRunStatus.INFRASTRUCTURE_ERROR, "No tests found")
+
+    expected = [
+        case for case in cases
+        if case.get("classname") == class_name and case.get("name") == f"{method_name}()"
+    ]
+    if not expected:
+        return result(JUnitRunStatus.INFRASTRUCTURE_ERROR, "Expected test did not run")
+    if len(expected) != 1:
+        return result(JUnitRunStatus.INFRASTRUCTURE_ERROR, "Multiple results for the expected test")
+
+    test = expected[0]
+    skipped = test.find("skipped")
+    if skipped is not None:
+        reason = skipped.get("message") or skipped.text or "skipped"
+        return result(
+            JUnitRunStatus.INFRASTRUCTURE_ERROR,
+            f"Expected test did not run to completion: {reason}",
+        )
+
+    failure = test.find("failure")
+    error = test.find("error")
+    if failure is None and error is None:
+        return result(JUnitRunStatus.PASSED, "Expected test passed")
+
+    problem = failure if failure is not None else error
+    detail = problem.get("message") or problem.get("type") or "unknown failure"
+    # JUnit can attach a lifecycle assertion to the test case. Require a frame
+    # from the test body in the primary assertion's stack, before any nested causes.
+    if failure is not None:
+        frame = f"at {class_name}.{method_name}("
+        for line in (failure.text or "").splitlines():
+            line = line.strip()
+            if line.startswith(("Caused by:", "Suppressed:")):
+                break
+            if line.startswith(frame):
+                return result(JUnitRunStatus.ASSERTION_FAILED, detail)
+
+    return result(JUnitRunStatus.INFRASTRUCTURE_ERROR, f"JUnit test execution error: {detail}")
+
+
 def verify_junit_test(
     generated_test: GeneratedJUnitTest,
     target_source: str,
@@ -256,6 +366,11 @@ def verify_junit_test(
     timeout_s: float = 15.0,
 ) -> JUnitRunResult:
     """Compile and execute a generated JUnit 5 test against a target MiniJava source."""
+    try:
+        regenerated = _regenerate_target(target_source, "target")
+    except _InvalidTarget as exc:
+        return JUnitRunResult(JUnitRunStatus.COMPILATION_ERROR, -1, diagnostic=str(exc))
+
     binaries = find_jdk_binaries()
     if binaries is None:
         return JUnitRunResult(
@@ -270,6 +385,7 @@ def verify_junit_test(
             exit_code=-1,
             diagnostic="junit-platform-console-standalone JAR not found (set JUNIT_CONSOLE_JAR)",
         )
+    jar_path = jar_path.resolve()
     javac_bin, java_bin = binaries
 
     with tempfile.TemporaryDirectory(prefix="sg_junit_") as tmp:
@@ -277,14 +393,17 @@ def verify_junit_test(
         target_file = workdir / f"{generated_test.target_class_name}.java"
         test_file = workdir / generated_test.file_name
         target_file.write_text(
-            wrap_target_class(target_source, generated_test.target_class_name),
+            wrap_target_class(regenerated, generated_test.target_class_name),
             encoding="utf-8",
         )
         test_file.write_text(generated_test.content, encoding="utf-8")
 
         try:
             comp = subprocess.run(
-                [str(javac_bin), "-cp", str(jar_path), str(target_file), str(test_file)],
+                [
+                    str(javac_bin), "-encoding", "UTF-8", "-cp", str(jar_path),
+                    str(target_file), str(test_file),
+                ],
                 cwd=workdir,
                 capture_output=True,
                 text=True,
@@ -307,6 +426,7 @@ def verify_junit_test(
                 diagnostic=(comp.stderr or comp.stdout).strip(),
             )
 
+        reports = workdir / "reports"
         try:
             run = subprocess.run(
                 [
@@ -319,7 +439,12 @@ def verify_junit_test(
                     str(workdir),
                     "--select-class",
                     generated_test.class_name,
+                    "--fail-if-no-tests",
+                    "--reports-dir",
+                    str(reports),
                     "--disable-banner",
+                    "--disable-ansi-colors",
+                    "--details-theme=ascii",
                     "--details=verbose",
                 ],
                 cwd=workdir,
@@ -335,25 +460,4 @@ def verify_junit_test(
                 diagnostic=f"JUnit execution timed out after {timeout_s}s",
             )
 
-        combined = f"{run.stdout}\n{run.stderr}"
-        if run.returncode == 0:
-            return JUnitRunResult(
-                status=JUnitRunStatus.PASSED,
-                exit_code=0,
-                stdout=run.stdout,
-                stderr=run.stderr,
-            )
-        if "AssertionFailedError" in combined or "1 tests failed" in combined:
-            return JUnitRunResult(
-                status=JUnitRunStatus.ASSERTION_FAILED,
-                exit_code=run.returncode,
-                stdout=run.stdout,
-                stderr=run.stderr,
-            )
-        return JUnitRunResult(
-            status=JUnitRunStatus.INFRASTRUCTURE_ERROR,
-            exit_code=run.returncode,
-            stdout=run.stdout,
-            stderr=run.stderr,
-            diagnostic="JUnit exited with non-zero status without a recognized assertion failure",
-        )
+        return _read_junit_result(reports / "TEST-junit-jupiter.xml", generated_test.class_name, run)

@@ -12,17 +12,21 @@ from src.contracts.symbolic_models import (
     ConcreteReturn,
     Counterexample,
 )
+from src.semantics import SemanticResult
 
 from .java_runner import (
+    _InvalidTarget,
+    _regenerate_target,
+    _run_regenerated_method,
     format_java_literal,
     is_representable_in_java_int,
-    run_java_method,
 )
 from .models import (
     GeneratedJUnitTest,
     MethodSignature,
     TestGenResult,
     TestGenStatus,
+    _regression_method_name,
 )
 
 
@@ -79,7 +83,7 @@ def emit_junit_source(
         f"public class {class_name} {{\n"
         "\n"
         "    @Test\n"
-        f"    void regressionFor{_to_pascal_case(signature.function_name)}() {{\n"
+        f"    void {_regression_method_name(class_name)}() {{\n"
         f"        // Counterexample inputs: ({args})\n"
         f"        // Reference (original) outcome: {orig_desc}\n"
         f"        // Modified outcome: {mod_desc}\n"
@@ -135,13 +139,13 @@ def _check_java_representability(
 def generate_regression_test(
     counterexample: Counterexample | None,
     signature: MethodSignature,
-    original_source: str,
-    modified_source: str,
+    original_source: str | SemanticResult,
+    modified_source: str | SemanticResult,
     *,
     target_class_name: str = "Target",
     timeout_s: float = 10.0,
 ) -> TestGenResult:
-    """Validate a counterexample in real Java and emit a JUnit 5 test if reproduced."""
+    """Reproduce a witness in Java using MiniJava text or already checked units."""
     if counterexample is None:
         return TestGenResult(
             status=TestGenStatus.NO_COUNTEREXAMPLE,
@@ -159,9 +163,19 @@ def generate_regression_test(
         )
 
     mod_name = signature.modified_function_name or signature.function_name
+    try:
+        original = _regenerate_target(original_source, "original", signature.function_name)
+        modified = _regenerate_target(modified_source, "modified", mod_name)
+    except _InvalidTarget as exc:
+        return TestGenResult(
+            status=TestGenStatus.COMPILATION_ERROR,
+            reproduced_in_java=False,
+            counterexample=counterexample,
+            diagnostics=(str(exc),),
+        )
 
-    orig_run = run_java_method(
-        original_source,
+    orig_run = _run_regenerated_method(
+        original,
         signature.function_name,
         signature.parameter_types,
         signature.return_type,
@@ -182,8 +196,8 @@ def generate_regression_test(
             diagnostics=(f"original: {orig_run.diagnostic or orig_run.status}",),
         )
 
-    mod_run = run_java_method(
-        modified_source,
+    mod_run = _run_regenerated_method(
+        modified,
         mod_name,
         signature.parameter_types,
         signature.return_type,
