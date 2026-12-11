@@ -87,3 +87,8 @@ El diagnóstico debe identificar `IsAdultRegressionTest#regressionForIsAdult()`.
 - [Arquitectura y flujo de datos](docs/ARCHITECTURE.md)
 - [Subconjunto de Java y semántica de enteros](docs/LANGUAGE_SUBSET.md)
 - [Estado de los módulos](docs/PROGRESS.md)
+
+## Fase 2
+
+- [Plan de trabajo por agente](docs/PLAN_FASE_2.md)
+- [Contrato CFG v2, cota de iteraciones y oráculos de prueba](docs/CONTRATO_CFG_V2.md)

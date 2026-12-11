@@ -6,8 +6,10 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, fields
 from enum import Enum
+from graphlib import CycleError, TopologicalSorter
+from typing import ClassVar
 
-from ._json import JsonModel
+from ._json import JsonModel, JsonValue
 from .ast_nodes import (
     AssignStmtNode,
     ASTNode,
@@ -55,6 +57,7 @@ class CFGEdge(JsonModel):
 
 @dataclass(frozen=True)
 class ControlFlowGraph(JsonModel):
+    _wire_version: ClassVar[int] = 1
     function_name: str
     return_type: ValueType
     parameters: tuple[ParamNode, ...]
@@ -65,9 +68,23 @@ class ControlFlowGraph(JsonModel):
     symbol_table: SymbolTable
     schema_version: int = 1
 
+    @classmethod
+    def from_dict(cls, data: dict[str, JsonValue]) -> ControlFlowGraph:
+        version = data.get("schema_version") if isinstance(data, dict) else None
+        if type(version) is int and version not in (1, 2):
+            raise ValueError(f"Unsupported CFG schema version: {version}")
+        if cls is ControlFlowGraph and type(version) is int and version == 2:
+            if "loops" not in data or "unreachable_block_ids" not in data:
+                raise ValueError("CFG schema version 2 requires loops and unreachable_block_ids")
+            return ControlFlowGraphV2.from_dict(data)
+        return super().from_dict(data)
+
+    def _is_unreachable_terminal(self, block_id: str) -> bool:
+        return False
+
     def __post_init__(self) -> None:
         super().__post_init__()
-        if self.schema_version != 1:
+        if self.schema_version != self._wire_version:
             raise ValueError(f"Unsupported CFG schema version: {self.schema_version}")
         if not self.function_name:
             raise ValueError("Function name must be nonempty")
@@ -89,6 +106,10 @@ class ControlFlowGraph(JsonModel):
             is_exit = block.block_id in exits
             if is_exit != isinstance(last, ReturnStmtNode):
                 raise ValueError("Exit IDs must match the blocks ending with returns")
+            if self._is_unreachable_terminal(block.block_id):
+                if block.instructions or branches:
+                    raise ValueError("An unreachable terminal must be empty with no outgoing edges")
+                continue
             if is_exit:
                 if branches:
                     raise ValueError("An exit block cannot have outgoing edges")
@@ -145,3 +166,101 @@ def _bindings(node: ASTNode) -> Iterator[ParamNode | VarDeclNode | VarRefNode]:
 
 def _condition_json(edge: CFGEdge) -> str | None:
     return edge.condition.to_json() if edge.condition is not None else None
+
+
+@dataclass(frozen=True)
+class LoopRegion(JsonModel):
+    loop_id: str
+    header_id: str
+    member_block_ids: tuple[str, ...]
+    parent_loop_id: str | None
+
+
+@dataclass(frozen=True)
+class LoopBound(JsonModel):
+    max_loop_iterations: int | None = None
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.max_loop_iterations is not None and self.max_loop_iterations < 0:
+            raise ValueError("Loop bound must be nonnegative")
+
+
+@dataclass(frozen=True)
+class ControlFlowGraphV2(ControlFlowGraph):
+    _wire_version: ClassVar[int] = 2
+    schema_version: int = 2
+    loops: tuple[LoopRegion, ...] = ()
+    unreachable_block_ids: tuple[str, ...] = ()
+
+    def _is_unreachable_terminal(self, block_id: str) -> bool:
+        return block_id in self.unreachable_block_ids
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        blocks = {b.block_id: b for b in self.blocks}
+        sinks = set(self.unreachable_block_ids)
+        if not sinks <= blocks.keys() or len(sinks) != len(self.unreachable_block_ids):
+            raise ValueError("Invalid unreachable terminal IDs")
+        if self.entry_block_id in sinks:
+            raise ValueError("An unreachable terminal cannot be the entry")
+        regions = {loop.loop_id: set(loop.member_block_ids) for loop in self.loops}
+        headers = {loop.header_id: loop for loop in self.loops}
+        if len(regions) != len(self.loops) or len(headers) != len(self.loops):
+            raise ValueError("Loop IDs and headers must be unique")
+        outgoing = defaultdict(list)
+        for edge in self.edges:
+            outgoing[edge.source_block_id].append(edge)
+        reachable = {self.entry_block_id}
+        pending = [self.entry_block_id]
+        while pending:
+            for edge in outgoing[pending.pop()]:
+                if edge.target_block_id not in reachable:
+                    reachable.add(edge.target_block_id)
+                    pending.append(edge.target_block_id)
+        if reachable != blocks.keys():
+            raise ValueError("All v2 blocks must be structurally reachable")
+
+        for loop in self.loops:
+            members = regions[loop.loop_id]
+            if (not loop.loop_id or loop.header_id not in members or not members <= blocks.keys()
+                    or len(members) != len(loop.member_block_ids)):
+                raise ValueError("Invalid loop region membership")
+            if blocks[loop.header_id].instructions:
+                raise ValueError("Loop header must contain only its guard")
+            if self.entry_block_id in members and self.entry_block_id != loop.header_id:
+                raise ValueError("Entry into a loop must use its header")
+            containers = []
+            for other, group in regions.items():
+                if other == loop.loop_id or members.isdisjoint(group):
+                    continue
+                if members < group:
+                    containers.append(other)
+                elif not group < members:
+                    raise ValueError("Loop regions must be disjoint or strictly nested")
+            parent = min(containers, key=lambda key: len(regions[key]), default=None)
+            if loop.parent_loop_id != parent:
+                raise ValueError("Parent must be the immediate containing loop")
+            arms = {e.edge_type: e.target_block_id for e in outgoing[loop.header_id]}
+            if (set(arms) != {EdgeType.TRUE, EdgeType.FALSE}
+                    or arms[EdgeType.TRUE] not in members or arms[EdgeType.FALSE] in members):
+                raise ValueError("Loop TRUE must enter the body and FALSE must exit")
+            for edge in self.edges:
+                if edge.source_block_id not in members and edge.target_block_id in members:
+                    if edge.target_block_id != loop.header_id:
+                        raise ValueError("Loop has an entry bypassing its header")
+                if edge.source_block_id in members and edge.target_block_id not in members:
+                    if edge.source_block_id != loop.header_id or edge.edge_type is not EdgeType.FALSE:
+                        raise ValueError("Only the FALSE header edge may leave a loop")
+
+        # Removing declared iteration edges must leave an acyclic graph.
+        order = TopologicalSorter()
+        for edge in self.edges:
+            loop = headers.get(edge.target_block_id)
+            if loop and edge.source_block_id in regions[loop.loop_id]:
+                continue
+            order.add(edge.target_block_id, edge.source_block_id)
+        try:
+            order.prepare()
+        except CycleError as exc:
+            raise ValueError("Cycle without a declared loop header") from exc

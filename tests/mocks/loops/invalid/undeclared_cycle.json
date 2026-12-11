@@ -1,0 +1,171 @@
+{
+  "schema_version": 2,
+  "function_name": "count2",
+  "return_type": "int",
+  "parameters": [],
+  "entry_block_id": "I",
+  "exit_block_ids": [
+    "F"
+  ],
+  "blocks": [
+    {
+      "block_id": "I",
+      "instructions": [
+        {
+          "kind": "VarDeclNode",
+          "line": 1,
+          "column": 0,
+          "name": "i",
+          "value_type": "int",
+          "symbol_id": "i",
+          "initializer": {
+            "kind": "LiteralNode",
+            "line": 1,
+            "column": 0,
+            "value": 0
+          }
+        }
+      ]
+    },
+    {
+      "block_id": "H",
+      "instructions": []
+    },
+    {
+      "block_id": "B",
+      "instructions": [
+        {
+          "kind": "AssignStmtNode",
+          "line": 1,
+          "column": 0,
+          "target": {
+            "kind": "VarRefNode",
+            "line": 1,
+            "column": 0,
+            "name": "i",
+            "symbol_id": "i"
+          },
+          "value": {
+            "kind": "BinaryExprNode",
+            "line": 1,
+            "column": 0,
+            "operator": "+",
+            "left": {
+              "kind": "VarRefNode",
+              "line": 1,
+              "column": 0,
+              "name": "i",
+              "symbol_id": "i"
+            },
+            "right": {
+              "kind": "LiteralNode",
+              "line": 1,
+              "column": 0,
+              "value": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "block_id": "F",
+      "instructions": [
+        {
+          "kind": "ReturnStmtNode",
+          "line": 1,
+          "column": 0,
+          "value": {
+            "kind": "VarRefNode",
+            "line": 1,
+            "column": 0,
+            "name": "i",
+            "symbol_id": "i"
+          }
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source_block_id": "I",
+      "target_block_id": "H",
+      "edge_type": "UNCONDITIONAL",
+      "condition": null
+    },
+    {
+      "source_block_id": "H",
+      "target_block_id": "B",
+      "edge_type": "TRUE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 1,
+        "column": 0,
+        "operator": "<",
+        "left": {
+          "kind": "VarRefNode",
+          "line": 1,
+          "column": 0,
+          "name": "i",
+          "symbol_id": "i"
+        },
+        "right": {
+          "kind": "LiteralNode",
+          "line": 1,
+          "column": 0,
+          "value": 2
+        }
+      }
+    },
+    {
+      "source_block_id": "H",
+      "target_block_id": "F",
+      "edge_type": "FALSE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 1,
+        "column": 0,
+        "operator": "<",
+        "left": {
+          "kind": "VarRefNode",
+          "line": 1,
+          "column": 0,
+          "name": "i",
+          "symbol_id": "i"
+        },
+        "right": {
+          "kind": "LiteralNode",
+          "line": 1,
+          "column": 0,
+          "value": 2
+        }
+      }
+    },
+    {
+      "source_block_id": "B",
+      "target_block_id": "H",
+      "edge_type": "UNCONDITIONAL",
+      "condition": null
+    }
+  ],
+  "loops": [],
+  "unreachable_block_ids": [],
+  "symbol_table": {
+    "scopes": [
+      {
+        "scope_id": "fn",
+        "parent_scope_id": null
+      }
+    ],
+    "symbols": [
+      {
+        "symbol_id": "i",
+        "name": "i",
+        "value_type": "int",
+        "kind": "LOCAL",
+        "scope_id": "fn",
+        "line": 1,
+        "column": 0
+      }
+    ]
+  }
+}

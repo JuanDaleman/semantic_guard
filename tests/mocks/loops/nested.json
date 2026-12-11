@@ -1,0 +1,375 @@
+{
+  "schema_version": 2,
+  "function_name": "nested",
+  "return_type": "int",
+  "parameters": [],
+  "entry_block_id": "I",
+  "exit_block_ids": [
+    "F"
+  ],
+  "blocks": [
+    {
+      "block_id": "I",
+      "instructions": [
+        {
+          "kind": "VarDeclNode",
+          "line": 1,
+          "column": 0,
+          "name": "i",
+          "value_type": "int",
+          "symbol_id": "i",
+          "initializer": {
+            "kind": "LiteralNode",
+            "line": 1,
+            "column": 0,
+            "value": 0
+          }
+        },
+        {
+          "kind": "VarDeclNode",
+          "line": 1,
+          "column": 0,
+          "name": "x",
+          "value_type": "int",
+          "symbol_id": "x",
+          "initializer": {
+            "kind": "LiteralNode",
+            "line": 1,
+            "column": 0,
+            "value": 0
+          }
+        }
+      ]
+    },
+    {
+      "block_id": "O",
+      "instructions": []
+    },
+    {
+      "block_id": "J",
+      "instructions": [
+        {
+          "kind": "VarDeclNode",
+          "line": 1,
+          "column": 0,
+          "name": "j",
+          "value_type": "int",
+          "symbol_id": "j",
+          "initializer": {
+            "kind": "LiteralNode",
+            "line": 1,
+            "column": 0,
+            "value": 0
+          }
+        }
+      ]
+    },
+    {
+      "block_id": "H",
+      "instructions": []
+    },
+    {
+      "block_id": "B",
+      "instructions": [
+        {
+          "kind": "AssignStmtNode",
+          "line": 1,
+          "column": 0,
+          "target": {
+            "kind": "VarRefNode",
+            "line": 1,
+            "column": 0,
+            "name": "x",
+            "symbol_id": "x"
+          },
+          "value": {
+            "kind": "BinaryExprNode",
+            "line": 1,
+            "column": 0,
+            "operator": "+",
+            "left": {
+              "kind": "VarRefNode",
+              "line": 1,
+              "column": 0,
+              "name": "x",
+              "symbol_id": "x"
+            },
+            "right": {
+              "kind": "LiteralNode",
+              "line": 1,
+              "column": 0,
+              "value": 1
+            }
+          }
+        },
+        {
+          "kind": "AssignStmtNode",
+          "line": 1,
+          "column": 0,
+          "target": {
+            "kind": "VarRefNode",
+            "line": 1,
+            "column": 0,
+            "name": "j",
+            "symbol_id": "j"
+          },
+          "value": {
+            "kind": "BinaryExprNode",
+            "line": 1,
+            "column": 0,
+            "operator": "+",
+            "left": {
+              "kind": "VarRefNode",
+              "line": 1,
+              "column": 0,
+              "name": "j",
+              "symbol_id": "j"
+            },
+            "right": {
+              "kind": "LiteralNode",
+              "line": 1,
+              "column": 0,
+              "value": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "block_id": "U",
+      "instructions": [
+        {
+          "kind": "AssignStmtNode",
+          "line": 1,
+          "column": 0,
+          "target": {
+            "kind": "VarRefNode",
+            "line": 1,
+            "column": 0,
+            "name": "i",
+            "symbol_id": "i"
+          },
+          "value": {
+            "kind": "BinaryExprNode",
+            "line": 1,
+            "column": 0,
+            "operator": "+",
+            "left": {
+              "kind": "VarRefNode",
+              "line": 1,
+              "column": 0,
+              "name": "i",
+              "symbol_id": "i"
+            },
+            "right": {
+              "kind": "LiteralNode",
+              "line": 1,
+              "column": 0,
+              "value": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "block_id": "F",
+      "instructions": [
+        {
+          "kind": "ReturnStmtNode",
+          "line": 1,
+          "column": 0,
+          "value": {
+            "kind": "VarRefNode",
+            "line": 1,
+            "column": 0,
+            "name": "x",
+            "symbol_id": "x"
+          }
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source_block_id": "I",
+      "target_block_id": "O",
+      "edge_type": "UNCONDITIONAL",
+      "condition": null
+    },
+    {
+      "source_block_id": "O",
+      "target_block_id": "J",
+      "edge_type": "TRUE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 1,
+        "column": 0,
+        "operator": "<",
+        "left": {
+          "kind": "VarRefNode",
+          "line": 1,
+          "column": 0,
+          "name": "i",
+          "symbol_id": "i"
+        },
+        "right": {
+          "kind": "LiteralNode",
+          "line": 1,
+          "column": 0,
+          "value": 2
+        }
+      }
+    },
+    {
+      "source_block_id": "O",
+      "target_block_id": "F",
+      "edge_type": "FALSE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 1,
+        "column": 0,
+        "operator": "<",
+        "left": {
+          "kind": "VarRefNode",
+          "line": 1,
+          "column": 0,
+          "name": "i",
+          "symbol_id": "i"
+        },
+        "right": {
+          "kind": "LiteralNode",
+          "line": 1,
+          "column": 0,
+          "value": 2
+        }
+      }
+    },
+    {
+      "source_block_id": "J",
+      "target_block_id": "H",
+      "edge_type": "UNCONDITIONAL",
+      "condition": null
+    },
+    {
+      "source_block_id": "H",
+      "target_block_id": "B",
+      "edge_type": "TRUE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 1,
+        "column": 0,
+        "operator": "<",
+        "left": {
+          "kind": "VarRefNode",
+          "line": 1,
+          "column": 0,
+          "name": "j",
+          "symbol_id": "j"
+        },
+        "right": {
+          "kind": "LiteralNode",
+          "line": 1,
+          "column": 0,
+          "value": 2
+        }
+      }
+    },
+    {
+      "source_block_id": "H",
+      "target_block_id": "U",
+      "edge_type": "FALSE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 1,
+        "column": 0,
+        "operator": "<",
+        "left": {
+          "kind": "VarRefNode",
+          "line": 1,
+          "column": 0,
+          "name": "j",
+          "symbol_id": "j"
+        },
+        "right": {
+          "kind": "LiteralNode",
+          "line": 1,
+          "column": 0,
+          "value": 2
+        }
+      }
+    },
+    {
+      "source_block_id": "B",
+      "target_block_id": "H",
+      "edge_type": "UNCONDITIONAL",
+      "condition": null
+    },
+    {
+      "source_block_id": "U",
+      "target_block_id": "O",
+      "edge_type": "UNCONDITIONAL",
+      "condition": null
+    }
+  ],
+  "loops": [
+    {
+      "loop_id": "outer",
+      "header_id": "O",
+      "member_block_ids": [
+        "O",
+        "J",
+        "H",
+        "B",
+        "U"
+      ],
+      "parent_loop_id": null
+    },
+    {
+      "loop_id": "inner",
+      "header_id": "H",
+      "member_block_ids": [
+        "H",
+        "B"
+      ],
+      "parent_loop_id": "outer"
+    }
+  ],
+  "unreachable_block_ids": [],
+  "symbol_table": {
+    "scopes": [
+      {
+        "scope_id": "fn",
+        "parent_scope_id": null
+      }
+    ],
+    "symbols": [
+      {
+        "symbol_id": "i",
+        "name": "i",
+        "value_type": "int",
+        "kind": "LOCAL",
+        "scope_id": "fn",
+        "line": 1,
+        "column": 0
+      },
+      {
+        "symbol_id": "x",
+        "name": "x",
+        "value_type": "int",
+        "kind": "LOCAL",
+        "scope_id": "fn",
+        "line": 1,
+        "column": 0
+      },
+      {
+        "symbol_id": "j",
+        "name": "j",
+        "value_type": "int",
+        "kind": "LOCAL",
+        "scope_id": "fn",
+        "line": 1,
+        "column": 0
+      }
+    ]
+  }
+}

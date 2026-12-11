@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "function_name": "forever",
+  "return_type": "int",
+  "parameters": [],
+  "entry_block_id": "H",
+  "exit_block_ids": [],
+  "blocks": [
+    {
+      "block_id": "H",
+      "instructions": []
+    },
+    {
+      "block_id": "F",
+      "instructions": []
+    }
+  ],
+  "edges": [
+    {
+      "source_block_id": "H",
+      "target_block_id": "H",
+      "edge_type": "TRUE",
+      "condition": {
+        "kind": "LiteralNode",
+        "line": 1,
+        "column": 0,
+        "value": true
+      }
+    },
+    {
+      "source_block_id": "H",
+      "target_block_id": "F",
+      "edge_type": "FALSE",
+      "condition": {
+        "kind": "LiteralNode",
+        "line": 1,
+        "column": 0,
+        "value": true
+      }
+    }
+  ],
+  "loops": [
+    {
+      "loop_id": "L",
+      "header_id": "H",
+      "member_block_ids": [
+        "H"
+      ],
+      "parent_loop_id": null
+    }
+  ],
+  "unreachable_block_ids": [
+    "F"
+  ],
+  "symbol_table": {
+    "scopes": [],
+    "symbols": []
+  }
+}
