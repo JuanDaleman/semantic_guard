@@ -3,7 +3,11 @@
 import ast as py_ast
 from pathlib import Path
 
+from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest
+
+from src.contracts.symbolic_models import ConcreteReturn, Verdict
+from src.testgen import JUnitRunStatus, verify_junit_test
 
 APP_PATH = Path(__file__).resolve().parents[2] / "src" / "ui" / "app.py"
 
@@ -33,12 +37,25 @@ def test_ui_imports_only_cli_facade():
         )
 
 
-def test_workbench_age_18_end_to_end_and_junit_download():
+def test_workbench_age_18_end_to_end_and_junit_download(monkeypatch):
+    v1 = "boolean isAdult(int age) { return age >= 18; }"
+    v2 = "boolean isAdult(int age) { return age > 18; }"
+    downloads = {}
+    load_file = MemoryMediaFileStorage.load_and_get_id
+
+    def record_download(storage, data, mimetype, kind, filename=None):
+        file_id = load_file(storage, data, mimetype, kind, filename)
+        if filename == "IsAdultRegressionTest.java":
+            downloads[storage.get_url(file_id)] = data
+        return file_id
+
+    monkeypatch.setattr(MemoryMediaFileStorage, "load_and_get_id", record_download)
     at = AppTest.from_file(str(APP_PATH), default_timeout=20)
     at.run()
     assert not at.exception
 
-    # Default preset is the 18-year-old isAdult bug
+    at.text_area(key="v1_source").set_value(v1)
+    at.text_area(key="v2_source").set_value(v2)
     at.button(key="run_compare_btn").click().run()
     assert not at.exception
 
@@ -46,17 +63,36 @@ def test_workbench_age_18_end_to_end_and_junit_download():
     assert any("NON_EQUIVALENT" in text for text in error_texts)
 
     metric_values = [el.value for el in at.metric]
-    assert any("18" in str(val) for val in metric_values)
+    assert "age = 18" in metric_values
 
     report = at.session_state["last_report"]
+    assert report.result is not None and report.result.verdict is Verdict.NON_EQUIVALENT
+    assert report.result.counterexample is not None
+    assert report.result.counterexample.inputs == (18,)
+    assert report.original.cfg is not None and report.original.cfg.parameters[0].name == "age"
     assert report.testgen is not None
     assert report.testgen.reproduced_in_java is True
-    assert report.testgen.test is not None
-    assert report.testgen.test.file_name == "IsAdultRegressionTest.java"
+    assert report.testgen.java_original == ConcreteReturn(True)
+    assert report.testgen.java_modified == ConcreteReturn(False)
+    artifact = report.testgen.test
+    assert artifact is not None and artifact.file_name == "IsAdultRegressionTest.java"
+    assert "assertEquals(true, target.isAdult(18));" in artifact.content
 
-    # JUnit download button is present only when testgen produced a Java-reproduced file
-    success_texts = [el.value for el in at.success]
-    assert any("IsAdultRegressionTest.java" in text for text in success_texts)
+    download, = [
+        button.proto for button in at.get("download_button")
+        if button.proto.label == "Descargar IsAdultRegressionTest.java"
+    ]
+    assert downloads[download.url] == artifact.content.encode("utf-8")
+
+    original = verify_junit_test(artifact, v1)
+    modified = verify_junit_test(artifact, v2)
+    identity = "IsAdultRegressionTest#regressionForIsAdult()"
+    assert original.status is JUnitRunStatus.PASSED, original
+    assert original.diagnostic and identity in original.diagnostic
+    assert modified.status is JUnitRunStatus.ASSERTION_FAILED, modified
+    assert modified.diagnostic and identity in modified.diagnostic
+    assert "expected: <true> but was: <false>" in modified.diagnostic
+    print(f"age=18 {identity} | v1 {original.status.value} | v2 {modified.status.value}")
 
 
 def test_workbench_equivalent_comparison_omits_junit():

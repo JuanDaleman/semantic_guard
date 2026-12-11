@@ -1,5 +1,9 @@
 """Unit tests for B2: Java concrete reproduction and JUnit 5 test generation."""
 
+from dataclasses import replace
+
+import pytest
+
 from src.contracts.ast_nodes import ValueType
 from src.contracts.symbolic_models import (
     ConcreteException,
@@ -7,13 +11,122 @@ from src.contracts.symbolic_models import (
     Counterexample,
 )
 from src.testgen import (
+    emit_junit_source,
     JUnitRunStatus,
     MethodSignature,
     TestGenResult,
     TestGenStatus,
     generate_regression_test,
+    run_java_method,
     verify_junit_test,
 )
+from src.testgen import java_runner
+
+
+ADULT_V1 = "boolean isAdult(int age) { return age >= 18; }"
+ADULT_V2 = "boolean isAdult(int age) { return age > 18; }"
+ADULT_WITNESS = Counterexample((18,), ConcreteReturn(True), ConcreteReturn(False))
+ADULT_SIGNATURE = MethodSignature("isAdult", (ValueType.INT,), ValueType.BOOLEAN)
+
+
+@pytest.mark.parametrize(
+    ("source", "stage"),
+    [
+        ("public " + ADULT_V1, "syntax"),  # javac accepts this method modifier
+        ("boolean isAdult(int age) { return age; }", "semantic"),
+    ],
+)
+def test_b2_rejects_invalid_target_before_calling_javac(monkeypatch, source, stage):
+    def unexpected_process(*args, **kwargs):
+        pytest.fail(f"Invalid MiniJava reached a subprocess: {args!r}")
+
+    monkeypatch.setattr(java_runner.subprocess, "run", unexpected_process)
+    generated = emit_junit_source(ADULT_WITNESS, ADULT_SIGNATURE)
+
+    single = run_java_method(source, "isAdult", (ValueType.INT,), ValueType.BOOLEAN, (18,))
+    assert single.status == "COMPILATION_ERROR"
+    assert single.diagnostic and f"target: {stage}" in single.diagnostic
+
+    for original, modified, version in ((source, ADULT_V2, "original"), (ADULT_V1, source, "modified")):
+        pair = generate_regression_test(ADULT_WITNESS, ADULT_SIGNATURE, original, modified)
+        assert pair.status is TestGenStatus.COMPILATION_ERROR
+        assert pair.diagnostics and f"{version}: {stage}" in pair.diagnostics[0]
+
+    junit = verify_junit_test(generated, source)
+    assert junit.status is JUnitRunStatus.COMPILATION_ERROR
+    assert junit.diagnostic and f"target: {stage}" in junit.diagnostic
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "detail"),
+    [
+        pytest.param("", JUnitRunStatus.INFRASTRUCTURE_ERROR, "No tests found", id="empty"),
+        pytest.param(
+            "@Disabled @Test void regressionForIsAdult() {}",
+            JUnitRunStatus.INFRASTRUCTURE_ERROR, "did not run", id="disabled",
+        ),
+        pytest.param(
+            "@Test void anotherTest() {}",
+            JUnitRunStatus.INFRASTRUCTURE_ERROR, "did not run", id="unrelated-pass",
+        ),
+        pytest.param(
+            "@Test void anotherTest() { fail(); }",
+            JUnitRunStatus.INFRASTRUCTURE_ERROR, "did not run", id="unrelated-failure",
+        ),
+        pytest.param(
+            "@Test void regressionForIsAdult() { assumeTrue(false); }",
+            JUnitRunStatus.INFRASTRUCTURE_ERROR, "did not run to completion", id="aborted",
+        ),
+        pytest.param(
+            "@BeforeEach void setup() { fail(\"setup failed\"); }"
+            "@Test void regressionForIsAdult() {}",
+            JUnitRunStatus.INFRASTRUCTURE_ERROR, "setup failed", id="setup-assertion",
+        ),
+        pytest.param(
+            "@Test void regressionForIsAdult() { throw new IllegalStateException(\"unexpected\"); }",
+            JUnitRunStatus.INFRASTRUCTURE_ERROR, "unexpected", id="test-error",
+        ),
+        pytest.param(
+            "@Test void regressionForIsAdult() {} @Test void anotherTest() { fail(); }",
+            JUnitRunStatus.PASSED, "passed", id="expected-pass",
+        ),
+        pytest.param(
+            "@Test void regressionForIsAdult() { assertEquals(true, new Target().isAdult(17)); }",
+            JUnitRunStatus.ASSERTION_FAILED, "expected: <true> but was: <false>",
+            id="expected-assertion",
+        ),
+    ],
+)
+def test_junit_runner_classifies_the_expected_test(body, status, detail):
+    generated = emit_junit_source(ADULT_WITNESS, ADULT_SIGNATURE)
+    generated = replace(
+        generated,
+        content=(
+            "import org.junit.jupiter.api.*;\n"
+            "import static org.junit.jupiter.api.Assertions.*;\n"
+            "import static org.junit.jupiter.api.Assumptions.*;\n"
+            f"public class {generated.class_name} {{ {body} }}\n"
+        ),
+    )
+
+    result = verify_junit_test(generated, ADULT_V1)
+
+    assert result.status is status, result
+    assert result.diagnostic and "IsAdultRegressionTest#regressionForIsAdult()" in result.diagnostic
+    assert detail in result.diagnostic
+    if not body:
+        assert result.exit_code == 2
+
+
+def test_junit_reports_compilation_failure_of_the_test_artifact():
+    generated = emit_junit_source(ADULT_WITNESS, ADULT_SIGNATURE)
+    broken = replace(generated, content=generated.content.replace("target.isAdult(18)", "???"))
+
+    result = verify_junit_test(broken, ADULT_V1)
+
+    assert result.status is JUnitRunStatus.COMPILATION_ERROR
+    assert result.exit_code > 0
+    assert result.diagnostic and generated.file_name in result.diagnostic
 
 
 def test_is_adult_generates_junit5_passes_v1_and_fails_v2():
