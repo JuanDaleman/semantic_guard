@@ -7,7 +7,7 @@ from itertools import count
 from graphviz import Digraph, escape
 
 from src.contracts import ast_nodes as ast
-from src.contracts.cfg_models import ControlFlowGraph
+from src.contracts.cfg_models import ControlFlowGraph, ControlFlowGraphV2
 
 
 def _scalar(value):
@@ -68,23 +68,41 @@ def _instruction(node):
 
 
 def cfg_to_dot(graph: ControlFlowGraph) -> str:
-    """Devuelve el CFG en DOT con instrucciones, guardas, entrada y salidas."""
+    """Devuelve DOT con instrucciones, decisiones, salidas y ciclos estructurados."""
     dot = Digraph("CFG")
     dot.attr(label=escape(graph.function_name))
     # Los IDs del contrato son opacos. Un ':' en un ID DOT denotaría un puerto.
     keys = {block.block_id: f"n{i}" for i, block in enumerate(graph.blocks)}
     exits = set(graph.exit_block_ids)
+    headers = {}
+    unreachable = set()
+    if isinstance(graph, ControlFlowGraphV2):
+        headers = {loop.header_id: loop for loop in graph.loops}
+        unreachable = set(graph.unreachable_block_ids)
+    members = {header: set(loop.member_block_ids) for header, loop in headers.items()}
     for block in graph.blocks:
         label = [block.block_id]
         if block.block_id == graph.entry_block_id:
             label.append("entrada")
         if block.block_id in exits:
             label.append("salida")
+        loop = headers.get(block.block_id)
+        attrs = {"shape": "box"}
+        if loop is not None:
+            label.append(f"cabecera {loop.loop_id}")
+            attrs["shape"] = "diamond"
+        if block.block_id in unreachable:
+            label.append("inalcanzable")
+            attrs["style"] = "dashed"
         label.extend(_instruction(node) for node in block.instructions)
-        dot.node(keys[block.block_id], escape("\n".join(label)), shape="box")
+        dot.node(keys[block.block_id], escape("\n".join(label)), **attrs)
     for edge in graph.edges:
         label = edge.edge_type.value
         if edge.condition is not None:
             label += " " + _expr(edge.condition)
-        dot.edge(keys[edge.source_block_id], keys[edge.target_block_id], label=escape(label))
+        attrs = {}
+        if edge.source_block_id in members.get(edge.target_block_id, ()):
+            label += " (regreso)"
+            attrs = {"style": "dashed", "constraint": "false"}
+        dot.edge(keys[edge.source_block_id], keys[edge.target_block_id], label=escape(label), **attrs)
     return dot.source
