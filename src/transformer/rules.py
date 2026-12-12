@@ -20,6 +20,9 @@ def variants(node):
             for rule, site, replacement in variants(stmt):
                 stmts = node.statements[:index] + (replacement,) + node.statements[index + 1:]
                 yield rule, site, replace(node, statements=stmts)
+    elif isinstance(node, ast.WhileStmtNode):
+        for rule, site, body in variants(node.body):
+            yield rule, site, replace(node, body=body)
     elif isinstance(node, ast.IfStmtNode):
         direct = _returned_bool(node.then_block)
         inverse = _returned_bool(node.else_block)
