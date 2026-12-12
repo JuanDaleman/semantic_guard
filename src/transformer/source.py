@@ -1,4 +1,4 @@
-"""Generación de métodos MiniJava-SG de Fase 1."""
+"""Generación de métodos MiniJava-SG a partir del AST normalizado."""
 
 from src.contracts import ast_nodes as ast
 
@@ -52,12 +52,14 @@ def _statement(node, depth):
         return f"{node.target.name} = {_expr(node.value)};"
     if isinstance(node, ast.ReturnStmtNode):
         return f"return {_expr(node.value)};"
+    if isinstance(node, ast.WhileStmtNode):
+        return f"while ({_expr(node.condition)}) {_block(node.body, depth)}"
     if isinstance(node, ast.IfStmtNode):
         text = f"if ({_expr(node.condition)}) {_block(node.then_block, depth)}"
         if node.else_block is not None:
             text += " else " + _block(node.else_block, depth)
         return text
-    raise TypeError(f"Instrucción fuera de Fase 1: {type(node).__name__}")
+    raise TypeError(f"Instrucción no admitida: {type(node).__name__}")
 
 
 def generate_source(node: ast.ProgramNode | ast.FunctionDeclNode) -> str:

@@ -1,4 +1,4 @@
-"""Traducción del árbol ANTLR al contrato de Fase 1."""
+"""Traducción del árbol ANTLR al AST de MiniJava-SG."""
 
 from src.contracts import ast_nodes as ast
 
@@ -25,6 +25,12 @@ class ASTBuilder(MiniJavaVisitor):
     def visitBlock(self, ctx):
         return ast.BlockNode(*position(ctx), tuple(map(self.visit, ctx.statement())))
 
+    def visitDeclarationStatement(self, ctx):
+        return self.visit(ctx.declaration())
+
+    def visitAssignmentStatement(self, ctx):
+        return self.visit(ctx.assignment())
+
     def visitDeclaration(self, ctx):
         initializer = self.visit(ctx.expr()) if ctx.expr() else None
         return ast.VarDeclNode(
@@ -34,6 +40,33 @@ class ASTBuilder(MiniJavaVisitor):
     def visitAssignment(self, ctx):
         target = ast.VarRefNode(*position(ctx), ctx.ID().getText())
         return ast.AssignStmtNode(*position(ctx), target, self.visit(ctx.expr()))
+
+    def visitWhileStatement(self, ctx):
+        return ast.WhileStmtNode(*position(ctx), self.visit(ctx.expr()), self.visit(ctx.block()))
+
+    def visitForStatement(self, ctx):
+        """Normaliza el for y conserva el ámbito del bloque original.
+
+        El bloque exterior y el while sintético se ubican en la palabra for.
+        El bloque sintético del while se ubica en la llave de apertura del
+        cuerpo original. La guarda omitida se ubica en el segundo punto y coma.
+        Las líneas empiezan en 1 y las columnas en 0.
+        """
+        outer_statements = []
+        if ctx.init is not None:
+            outer_statements.append(self.visit(ctx.init))
+
+        condition = (
+            self.visit(ctx.guard) if ctx.guard is not None
+            else ast.LiteralNode(ctx.guard_end.line, ctx.guard_end.column, True)
+        )
+        source_body = self.visit(ctx.block())
+        loop_statements = [source_body]
+        if ctx.update is not None:
+            loop_statements.append(self.visit(ctx.update))
+        loop_body = ast.BlockNode(source_body.line, source_body.column, tuple(loop_statements))
+        outer_statements.append(ast.WhileStmtNode(*position(ctx), condition, loop_body))
+        return ast.BlockNode(*position(ctx), tuple(outer_statements))
 
     def visitReturnStatement(self, ctx):
         return ast.ReturnStmtNode(*position(ctx), self.visit(ctx.expr()))
