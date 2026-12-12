@@ -1,0 +1,119 @@
+{
+  "schema_version": 2,
+  "function_name": "guard_exception",
+  "return_type": "int",
+  "parameters": [],
+  "entry_block_id": "H",
+  "exit_block_ids": [
+    "F"
+  ],
+  "blocks": [
+    {
+      "block_id": "H",
+      "instructions": []
+    },
+    {
+      "block_id": "F",
+      "instructions": [
+        {
+          "kind": "ReturnStmtNode",
+          "line": 1,
+          "column": 0,
+          "value": {
+            "kind": "LiteralNode",
+            "line": 1,
+            "column": 0,
+            "value": 0
+          }
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source_block_id": "H",
+      "target_block_id": "H",
+      "edge_type": "TRUE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 1,
+        "column": 0,
+        "operator": ">",
+        "left": {
+          "kind": "BinaryExprNode",
+          "line": 1,
+          "column": 0,
+          "operator": "/",
+          "left": {
+            "kind": "LiteralNode",
+            "line": 1,
+            "column": 0,
+            "value": 1
+          },
+          "right": {
+            "kind": "LiteralNode",
+            "line": 1,
+            "column": 0,
+            "value": 0
+          }
+        },
+        "right": {
+          "kind": "LiteralNode",
+          "line": 1,
+          "column": 0,
+          "value": 0
+        }
+      }
+    },
+    {
+      "source_block_id": "H",
+      "target_block_id": "F",
+      "edge_type": "FALSE",
+      "condition": {
+        "kind": "BinaryExprNode",
+        "line": 1,
+        "column": 0,
+        "operator": ">",
+        "left": {
+          "kind": "BinaryExprNode",
+          "line": 1,
+          "column": 0,
+          "operator": "/",
+          "left": {
+            "kind": "LiteralNode",
+            "line": 1,
+            "column": 0,
+            "value": 1
+          },
+          "right": {
+            "kind": "LiteralNode",
+            "line": 1,
+            "column": 0,
+            "value": 0
+          }
+        },
+        "right": {
+          "kind": "LiteralNode",
+          "line": 1,
+          "column": 0,
+          "value": 0
+        }
+      }
+    }
+  ],
+  "loops": [
+    {
+      "loop_id": "L",
+      "header_id": "H",
+      "member_block_ids": [
+        "H"
+      ],
+      "parent_loop_id": null
+    }
+  ],
+  "unreachable_block_ids": [],
+  "symbol_table": {
+    "scopes": [],
+    "symbols": []
+  }
+}

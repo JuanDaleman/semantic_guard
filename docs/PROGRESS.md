@@ -16,3 +16,19 @@
 | Fachada CLI e Integración (`src/cli/`) | Desarrollador 2 | VALIDADO | `compare_sources`, `refactor_source`, `PipelineReport` serializable a JSON, diagnósticos parciales sin excepciones no controladas, resaltado de ruta de contraejemplo en DOT y entrada de consola `python -m src.cli`. `python -m pytest -q tests/integration/test_cli_facade.py` → 5 pasaron. |
 | Interfaz Web Workbench (`src/ui/`) | Desarrollador 2 | VALIDADO | Workbench en Streamlit consumiendo exclusivamente `src/cli/`, con editores lado a lado, presets de demostración, grafos AST/CFG (con ruta resaltada), explorador de caminos/SSA, veredicto y descarga directa del `*Test.java`. `python -m pytest -q tests/integration/test_ui_workbench.py` → 5 pasaron; suite total `python -m pytest -q` → 211 pasaron en 11.03 s. |
 
+
+## Fase 2
+
+| Entrega | Responsable | Estado | Evidencia o dependencia |
+| --- | --- | --- | --- |
+| P2-0 · Contratos y fixtures | Arquitectura | VALIDADO | [Contrato y oráculos](CONTRATO_CFG_V2.md). Contratos: 53 pruebas aprobadas. Suite completa: 257 aprobadas en 51.69 s (base: 226). |
+| A2.1 · Parser y normalización | Desarrollador 1 | PENDIENTE | Puede comenzar desde P2-0. |
+| A2.2 · Semántica de ciclos | Desarrollador 1 | PENDIENTE | AST acordado. |
+| A2.3 · CFG y DOT | Desarrollador 1 | PENDIENTE | CFG v2 y AST resuelto. |
+| A2.4 · Regeneración | Desarrollador 1 | PENDIENTE | AST normalizado. |
+| B2.1 · Exploración acotada | Desarrollador 2 | PENDIENTE | Puede comenzar con los mocks de P2-0. |
+| B2.2 · Comparación y replay | Desarrollador 2 | PENDIENTE | Caminos y cortes de B2.1. |
+| B2.3 · JUnit | Desarrollador 2 | PENDIENTE | Reproducción en Java. |
+| B2.4 · Fachada | Desarrollador 2 | PENDIENTE | Propagación de la cota. |
+| B2.5 · Workbench | Desarrollador 2 | PENDIENTE | Informe de fachada. |
+| P2-F · Auditoría conjunta | Arquitectura | PENDIENTE | Integración y regresiones de Fase 1. |

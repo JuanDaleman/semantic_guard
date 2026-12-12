@@ -74,3 +74,4 @@ Los errores léxicos, sintácticos, semánticos, JSON mal formado y firmas incom
 
 Antes de emitir JUnit 5, comprobar que la entrada se pueda representar en Java y que la ejecución sobre ambas versiones reproduzca los resultados del testigo. Para un retorno usar `assertEquals` y para una excepción de referencia usar `assertThrows`. Si hay una entrada fuera de rango o Java diverge del modelo matemático, conservar el testigo del modelo junto al diagnóstico de reproducción y omitir la prueba. La validación concreta debe respetar los límites de recursos de la definición académica.
 
+Para Fase 2, la representación de bucles y la política de exploración se definen en el [contrato CFG v2](CONTRATO_CFG_V2.md).
