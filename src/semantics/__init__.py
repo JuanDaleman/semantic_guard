@@ -1,4 +1,4 @@
-"""Análisis semántico de Fase 1.
+"""Análisis semántico de MiniJava-SG.
 
 analyze(program: ProgramNode) -> SemanticResult | tuple[Diagnostic, ...]
 recibe el AST de parse. Los errores llevan phase="semantic", línea base 1,

@@ -177,7 +177,14 @@ class _Analyzer:
                 continuation = left & right
             return replace(node, condition=condition.node, then_block=then_block,
                            else_block=else_block), continuation
-        raise TypeError(f"Instrucción ajena al parser de Fase 1: {type(node).__name__}")
+        if isinstance(node, ast.WhileStmtNode):
+            condition = self.checked(node.condition, flow, ValueType.BOOLEAN, "Condición de while")
+            body_flow, exit_flow = condition.branch_flows(flow)
+            body, _ = self.block(node.body, body_flow, return_type)
+            # Toda asignación previa al bucle se conserva. Si la guarda puede ser
+            # falsa, la salida inicial impide garantizar asignaciones del cuerpo.
+            return replace(node, condition=condition.node, body=body), exit_flow
+        raise TypeError(f"Instrucción ajena al AST de MiniJava-SG: {type(node).__name__}")
 
     def reference(self, node):
         symbol = self.variables.get(node.name)
@@ -245,4 +252,4 @@ class _Analyzer:
             right = self.checked(node.right, right_flow, expected, context)
             resolved = replace(node, left=left.node, right=right.node)
             return _Expression(resolved, result_type, _binary_constant(op, left.constant, right.constant))
-        raise TypeError(f"Expresión ajena al parser de Fase 1: {type(node).__name__}")
+        raise TypeError(f"Expresión ajena al AST de MiniJava-SG: {type(node).__name__}")
