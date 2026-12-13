@@ -25,7 +25,7 @@ from src.contracts.ast_nodes import (
     VarDeclNode,
     VarRefNode,
 )
-from src.contracts.cfg_models import ControlFlowGraph, EdgeType
+from src.contracts.cfg_models import ControlFlowGraph, ControlFlowGraphV2, EdgeType
 from src.contracts.symbolic_models import (
     ConcreteException,
     ConcreteOutcome,
@@ -128,6 +128,7 @@ def trace_cfg(
         env[param.symbol_id] = value
 
     blocks = {block.block_id: block for block in cfg.blocks}
+    unreachable = frozenset(cfg.unreachable_block_ids) if isinstance(cfg, ControlFlowGraphV2) else frozenset()
     outgoing: dict[str, dict[EdgeType, object]] = defaultdict(dict)
     for edge in cfg.edges:
         outgoing[edge.source_block_id][edge.edge_type] = edge
@@ -137,6 +138,8 @@ def trace_cfg(
 
     for _ in range(max_steps):
         trace.append(current_id)
+        if current_id in unreachable:
+            raise RuntimeError(f"Concrete CFG execution reached unreachable terminal {current_id!r}")
         block = blocks[current_id]
         try:
             for stmt in block.instructions:

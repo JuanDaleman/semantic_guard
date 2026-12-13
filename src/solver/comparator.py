@@ -7,7 +7,7 @@ from collections.abc import Callable
 import z3
 
 from src.contracts.ast_nodes import ValueType
-from src.contracts.cfg_models import ControlFlowGraph
+from src.contracts.cfg_models import ControlFlowGraph, LoopBound
 from src.contracts.symbolic_models import (
     AnalysisReport,
     ConcreteException,
@@ -189,6 +189,7 @@ def _check_pair(
     *,
     timeout_ms: int,
     prefer_java_int: bool,
+    replay_max_steps: int,
     check_fn: QueryRunner,
 ) -> tuple[str, Counterexample | str | None]:
     """Query Z3 for an input where ``orig_path`` and ``mod_path`` diverge."""
@@ -231,8 +232,8 @@ def _check_pair(
     mod_pred = _predicted_outcome(translator, model, mod_out)
 
     try:
-        orig_actual = execute_cfg(original_cfg, inputs)
-        mod_actual = execute_cfg(modified_cfg, inputs)
+        orig_actual = execute_cfg(original_cfg, inputs, max_steps=replay_max_steps)
+        mod_actual = execute_cfg(modified_cfg, inputs, max_steps=replay_max_steps)
     except Exception as exc:
         return "unknown", f"Concrete validation failed for candidate {inputs}: {exc}"
 
@@ -254,6 +255,8 @@ def compare_report(
     *,
     timeout_ms: int = 5000,
     max_queries: int | None = None,
+    max_loop_iterations: int | None = None,
+    replay_max_steps: int = 10_000,
     prune_infeasible: bool = True,
     prefer_java_int: bool = True,
     _query_runner: QueryRunner | None = None,
@@ -261,7 +264,8 @@ def compare_report(
     """Compare two CFGs and return a full ``AnalysisReport`` with diagnostics.
 
     Signature mismatches return ``ReportStatus.INVALID_INPUT`` and cyclic CFGs
-    return ``ReportStatus.UNSUPPORTED``, without synthesizing a verdict.
+    without an explicit ``max_loop_iterations`` bound return
+    ``ReportStatus.UNSUPPORTED``, without synthesizing a verdict.
     """
     if not isinstance(original_cfg, ControlFlowGraph) or not isinstance(modified_cfg, ControlFlowGraph):
         return AnalysisReport(
@@ -269,6 +273,8 @@ def compare_report(
             status=ReportStatus.INVALID_INPUT,
             diagnostics=("Both arguments to compare_report must be ControlFlowGraph instances",),
         )
+
+    bound = LoopBound(max_loop_iterations).max_loop_iterations
 
     sig_errors = _check_signatures(original_cfg, modified_cfg)
     if sig_errors:
@@ -281,8 +287,18 @@ def compare_report(
     check_fn = _query_runner if _query_runner is not None else (lambda solver: solver.check())
     checker = _make_feasibility_checker(timeout_ms, check_fn) if prune_infeasible else None
 
-    orig_report = explore_cfg(original_cfg, checker, namespace="original")
-    mod_report = explore_cfg(modified_cfg, checker, namespace="modified")
+    orig_report = explore_cfg(
+        original_cfg,
+        checker,
+        namespace="original",
+        max_loop_iterations=bound,
+    )
+    mod_report = explore_cfg(
+        modified_cfg,
+        checker,
+        namespace="modified",
+        max_loop_iterations=bound,
+    )
 
     orig_paths = orig_report.original_paths
     mod_paths = mod_report.original_paths
@@ -305,10 +321,14 @@ def compare_report(
             diagnostics=diagnostics,
         )
 
+    truncation_checker = _make_feasibility_checker(timeout_ms, check_fn)
     incomplete_reasons: list[str] = []
     for label, paths in (("original", orig_paths), ("modified", mod_paths)):
         for path in paths:
             if isinstance(path.outcome, TruncatedOutcome):
+                # Discard truncated continuations only if proven UNSAT; keep SAT or UNKNOWN.
+                if truncation_checker(path.state) is False:
+                    continue
                 incomplete_reasons.append(f"{label} path truncated: {path.outcome.reason}")
 
     queries_run = 0
@@ -335,6 +355,7 @@ def compare_report(
                 modified_cfg,
                 timeout_ms=timeout_ms,
                 prefer_java_int=prefer_java_int,
+                replay_max_steps=replay_max_steps,
                 check_fn=check_fn,
             )
             if kind == "sat":
@@ -384,6 +405,8 @@ def compare(
     *,
     timeout_ms: int = 5000,
     max_queries: int | None = None,
+    max_loop_iterations: int | None = None,
+    replay_max_steps: int = 10_000,
     prune_infeasible: bool = True,
     prefer_java_int: bool = True,
     _query_runner: QueryRunner | None = None,
@@ -392,14 +415,17 @@ def compare(
 
     Compatible with ``src.transformer.propose(validated, compare)``.
     Raises ``InvalidComparisonError`` for signature/input errors and
-    ``UnsupportedComparisonError`` for unsupported CFG constructs (e.g., cycles)
-    instead of turning diagnostics into a verdict.
+    ``UnsupportedComparisonError`` for unsupported CFG constructs (e.g., cycles
+    without ``max_loop_iterations``) instead of turning diagnostics into a
+    verdict.
     """
     report = compare_report(
         original_cfg,
         modified_cfg,
         timeout_ms=timeout_ms,
         max_queries=max_queries,
+        max_loop_iterations=max_loop_iterations,
+        replay_max_steps=replay_max_steps,
         prune_infeasible=prune_infeasible,
         prefer_java_int=prefer_java_int,
         _query_runner=_query_runner,
