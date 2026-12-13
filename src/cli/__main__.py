@@ -26,6 +26,8 @@ def _format_summary(report: PipelineReport) -> str:
     lines = [f"Mode: {report.mode.value}", f"Status: {report.status.value}"]
     if report.function_name:
         lines.append(f"Function: {report.function_name}")
+    if report.max_loop_iterations is not None:
+        lines.append(f"Max loop iterations (k): {report.max_loop_iterations}")
     if report.result is not None:
         lines.append(f"Verdict: {report.result.verdict.value}")
         if report.result.counterexample is not None:
@@ -70,6 +72,14 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_cmd.add_argument("--modified-function", dest="modified_function_name", default=None)
     cmp_cmd.add_argument("--no-testgen", action="store_true", help="Skip JUnit 5 test generation.")
     cmp_cmd.add_argument("--timeout-ms", type=int, default=5000)
+    cmp_cmd.add_argument(
+        "-k",
+        "--max-loop-iterations",
+        type=int,
+        default=None,
+        help="Bounded loop iteration limit k >= 0 (required for functions with loops).",
+    )
+    cmp_cmd.add_argument("--replay-max-steps", type=int, default=10_000)
     cmp_cmd.add_argument("--json", action="store_true", help="Print full PipelineReport as JSON.")
     cmp_cmd.add_argument("--json-out", type=Path, default=None, help="Write JSON report to file.")
     cmp_cmd.add_argument("--junit-out", type=Path, default=None, help="Write generated *Test.java to directory.")
@@ -78,6 +88,14 @@ def build_parser() -> argparse.ArgumentParser:
     ref_cmd.add_argument("source", type=Path, help="Path to MiniJava source file.")
     ref_cmd.add_argument("--proposal", type=int, default=0, help="Proposal index to inspect.")
     ref_cmd.add_argument("--timeout-ms", type=int, default=5000)
+    ref_cmd.add_argument(
+        "-k",
+        "--max-loop-iterations",
+        type=int,
+        default=None,
+        help="Bounded loop iteration limit k >= 0 (required for functions with loops).",
+    )
+    ref_cmd.add_argument("--replay-max-steps", type=int, default=10_000)
     ref_cmd.add_argument("--json", action="store_true", help="Print full PipelineReport as JSON.")
     ref_cmd.add_argument("--json-out", type=Path, default=None, help="Write JSON report to file.")
     ref_cmd.add_argument("--junit-out", type=Path, default=None, help="Write generated *Test.java to directory.")
@@ -97,6 +115,8 @@ def main(argv: list[str] | None = None) -> int:
             modified_function_name=args.modified_function_name,
             generate_test=not args.no_testgen,
             timeout_ms=args.timeout_ms,
+            max_loop_iterations=args.max_loop_iterations,
+            replay_max_steps=args.replay_max_steps,
         )
     else:
         src = args.source.read_text(encoding="utf-8")
@@ -104,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
             src,
             proposal_index=args.proposal,
             timeout_ms=args.timeout_ms,
+            max_loop_iterations=args.max_loop_iterations,
+            replay_max_steps=args.replay_max_steps,
         )
 
     _write_outputs(report, args.json_out, args.junit_out)

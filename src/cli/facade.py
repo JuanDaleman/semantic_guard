@@ -6,11 +6,11 @@ from dataclasses import dataclass, replace
 
 from src.cfg import ast_to_dot, build_cfgs, cfg_to_dot
 from src.contracts.ast_nodes import ProgramNode
-from src.contracts.cfg_models import ControlFlowGraph
+from src.contracts.cfg_models import ControlFlowGraph, LoopBound
 from src.contracts.symbolic_models import ReportStatus, Verdict
 from src.parser import Diagnostic, parse
 from src.semantics import SemanticResult, analyze
-from src.solver import compare, compare_report, trace_cfg
+from src.solver import UnsupportedComparisonError, compare, compare_report, trace_cfg
 from src.testgen import generate_regression_test, signature_from_cfg
 from src.transformer import propose
 
@@ -189,9 +189,23 @@ def compare_sources(
     generate_test: bool = True,
     timeout_ms: int = 5000,
     max_queries: int | None = None,
+    max_loop_iterations: int | None = None,
+    replay_max_steps: int = 10_000,
 ) -> PipelineReport:
     """Run the full comparison pipeline from two MiniJava source strings."""
     try:
+        try:
+            bound = LoopBound(max_loop_iterations).max_loop_iterations
+        except ValueError as exc:
+            return PipelineReport(
+                mode=PipelineMode.COMPARE,
+                status=ReportStatus.INVALID_INPUT,
+                original=VersionArtifacts(label="original", source=original_source),
+                modified=VersionArtifacts(label="modified", source=modified_source),
+                diagnostics=(StageDiagnostic(stage="config", version="pipeline", message=str(exc)),),
+                skipped_stages=("parser", "semantics", "cfg", "symbolic", "solver", "testgen"),
+            )
+
         orig_fe = _run_frontend(original_source, "original")
         mod_fe = _run_frontend(modified_source, "modified")
 
@@ -228,6 +242,7 @@ def compare_sources(
                 modified=mod_artifacts,
                 diagnostics=fe_diags,
                 skipped_stages=_skipped_after(earliest),
+                max_loop_iterations=bound,
             )
 
         orig_cfg, mod_cfg, sel_diags = _select_cfg_pair(
@@ -259,6 +274,7 @@ def compare_sources(
                 function_name=orig_cfg.function_name if orig_cfg else function_name,
                 diagnostics=sel_diags,
                 skipped_stages=_skipped_after("selection"),
+                max_loop_iterations=bound,
             )
 
         analysis = compare_report(
@@ -266,6 +282,8 @@ def compare_sources(
             mod_cfg,
             timeout_ms=timeout_ms,
             max_queries=max_queries,
+            max_loop_iterations=bound,
+            replay_max_steps=replay_max_steps,
         )
         orig_artifacts = replace(orig_artifacts, paths=analysis.original_paths)
         mod_artifacts = replace(mod_artifacts, paths=analysis.modified_paths)
@@ -283,6 +301,7 @@ def compare_sources(
                 function_name=orig_cfg.function_name,
                 diagnostics=solver_diags,
                 skipped_stages=_skipped_after("solver"),
+                max_loop_iterations=bound,
             )
 
         result = analysis.result
@@ -291,8 +310,8 @@ def compare_sources(
 
         if result.verdict is Verdict.NON_EQUIVALENT and result.counterexample is not None:
             witness = result.counterexample
-            _, orig_trace = trace_cfg(orig_cfg, witness.inputs)
-            _, mod_trace = trace_cfg(mod_cfg, witness.inputs)
+            _, orig_trace = trace_cfg(orig_cfg, witness.inputs, max_steps=replay_max_steps)
+            _, mod_trace = trace_cfg(mod_cfg, witness.inputs, max_steps=replay_max_steps)
             orig_artifacts = replace(
                 orig_artifacts,
                 counterexample_trace=orig_trace,
@@ -326,6 +345,7 @@ def compare_sources(
             result=result,
             testgen=testgen_result,
             skipped_stages=skipped,
+            max_loop_iterations=bound,
         )
     except Exception as exc:
         return PipelineReport(
@@ -351,9 +371,22 @@ def refactor_source(
     generate_test: bool = True,
     timeout_ms: int = 5000,
     max_queries: int | None = None,
+    max_loop_iterations: int | None = None,
+    replay_max_steps: int = 10_000,
 ) -> PipelineReport:
     """Generate validated refactoring proposals from MiniJava source."""
     try:
+        try:
+            bound = LoopBound(max_loop_iterations).max_loop_iterations
+        except ValueError as exc:
+            return PipelineReport(
+                mode=PipelineMode.REFACTOR,
+                status=ReportStatus.INVALID_INPUT,
+                original=VersionArtifacts(label="original", source=source),
+                diagnostics=(StageDiagnostic(stage="config", version="pipeline", message=str(exc)),),
+                skipped_stages=("parser", "semantics", "cfg", "transformer", "solver", "testgen"),
+            )
+
         orig_fe = _run_frontend(source, "original")
         orig_artifacts = orig_fe.artifacts
 
@@ -373,12 +406,34 @@ def refactor_source(
                 original=orig_artifacts,
                 diagnostics=orig_fe.diagnostics,
                 skipped_stages=("transformer",) + _skipped_after(orig_fe.failed_stage),
+                max_loop_iterations=bound,
             )
 
         def _bound_compare(c1: ControlFlowGraph, c2: ControlFlowGraph):
-            return compare(c1, c2, timeout_ms=timeout_ms, max_queries=max_queries)
+            return compare(
+                c1,
+                c2,
+                timeout_ms=timeout_ms,
+                max_queries=max_queries,
+                max_loop_iterations=bound,
+                replay_max_steps=replay_max_steps,
+            )
 
-        raw_proposals = propose(orig_fe.semantic, _bound_compare)
+        try:
+            raw_proposals = propose(orig_fe.semantic, _bound_compare)
+        except UnsupportedComparisonError as exc:
+            return PipelineReport(
+                mode=PipelineMode.REFACTOR,
+                status=ReportStatus.UNSUPPORTED,
+                original=orig_artifacts,
+                function_name=orig_artifacts.function_name,
+                diagnostics=(
+                    StageDiagnostic(stage="solver", version="pipeline", message=str(exc)),
+                ),
+                skipped_stages=("solver", "testgen"),
+                max_loop_iterations=bound,
+            )
+
         summaries = tuple(
             ProposalSummary(
                 index=idx,
@@ -402,6 +457,7 @@ def refactor_source(
                 function_name=orig_artifacts.function_name,
                 proposals=(),
                 skipped_stages=("solver", "testgen"),
+                max_loop_iterations=bound,
             )
 
         if proposal_index < 0 or proposal_index >= len(raw_proposals):
@@ -421,6 +477,7 @@ def refactor_source(
                     ),
                 ),
                 skipped_stages=("solver", "testgen"),
+                max_loop_iterations=bound,
             )
 
         chosen = raw_proposals[proposal_index]
@@ -443,6 +500,7 @@ def refactor_source(
                 proposals=summaries,
                 selected_proposal_index=proposal_index,
                 skipped_stages=_skipped_after(mod_fe.failed_stage),
+                max_loop_iterations=bound,
             )
         mod_artifacts = replace(
             mod_fe.artifacts,
@@ -456,6 +514,8 @@ def refactor_source(
             chosen.transformed_cfg,
             timeout_ms=timeout_ms,
             max_queries=max_queries,
+            max_loop_iterations=bound,
+            replay_max_steps=replay_max_steps,
         )
         orig_artifacts = replace(orig_artifacts, paths=analysis.original_paths)
         mod_artifacts = replace(mod_artifacts, paths=analysis.modified_paths)
@@ -466,8 +526,8 @@ def refactor_source(
 
         if result is not None and result.verdict is Verdict.NON_EQUIVALENT and result.counterexample is not None:
             witness = result.counterexample
-            _, orig_trace = trace_cfg(chosen.original_cfg, witness.inputs)
-            _, mod_trace = trace_cfg(chosen.transformed_cfg, witness.inputs)
+            _, orig_trace = trace_cfg(chosen.original_cfg, witness.inputs, max_steps=replay_max_steps)
+            _, mod_trace = trace_cfg(chosen.transformed_cfg, witness.inputs, max_steps=replay_max_steps)
             orig_artifacts = replace(
                 orig_artifacts,
                 counterexample_trace=orig_trace,
@@ -499,6 +559,7 @@ def refactor_source(
             proposals=summaries,
             selected_proposal_index=proposal_index,
             skipped_stages=skipped,
+            max_loop_iterations=bound,
         )
     except Exception as exc:
         return PipelineReport(
