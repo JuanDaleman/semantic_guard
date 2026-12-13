@@ -95,7 +95,8 @@ En lugar de ejecutar el programa con números concretos al azar, el motor reempl
 - Si la JVM real reproduce la diferencia (sin divergencias por desbordamiento de 32 bits), genera un archivo determinista `*RegressionTest.java` en **JUnit 5** usando el comportamiento de `v1` como referencia:
   - `assertEquals(esperado, target.metodo(...))` si `v1` retorna un valor.
   - `assertThrows(java.lang.ArithmeticException.class, () -> target.metodo(...))` si `v1` lanza excepción.
-- La misma prueba generada **pasa en `v1` (`PASSED`) y falla por aserción en `v2` (`ASSERTION_FAILED`)**.
+- En los ejemplos de `isAdult(18)` y del `for` que devuelve 2 frente a 1, la misma prueba pasa en `v1` (`PASSED`) y falla por aserción en `v2` (`ASSERTION_FAILED`). La reproducción del contraejemplo en Java y la ejecución del archivo JUnit son comprobaciones distintas.
+- Si `v1` devuelve un valor y `v2` lanza una excepción, la llamada a `v2` puede fallar antes de que `assertEquals` compare los valores. El verificador clasifica ese caso como `INFRASTRUCTURE_ERROR`. Si cambia el nombre del método, la prueba sigue llamando al nombre de `v1` y puede dar `COMPILATION_ERROR` en `v2`.
 
 ### Etapa 8 · Fachada de integración y Workbench (`src/cli/` y `src/ui/`)
 - **`src/cli/`** compone todo el flujo en `compare_sources(...)` y `refactor_source(...)`, devolviendo un `PipelineReport` inmutable y serializable a JSON. Ante errores léxicos, sintácticos, semánticos o de configuración, captura diagnósticos con ubicación, conserva los artefactos parciales ya construidos e indica las etapas omitidas sin lanzar excepciones no controladas.

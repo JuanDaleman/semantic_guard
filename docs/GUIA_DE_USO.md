@@ -62,7 +62,8 @@ Desde la raíz del proyecto (con el entorno virtual activo):
 python -m streamlit run src/ui/app.py --global.developmentMode=false --server.address=localhost --server.port=8501 --server.headless=true
 ```
 
-Abre en tu navegador: **http://localhost:8501**  
+Abre **http://localhost:8501** en tu navegador.
+
 *(Si el puerto `8501` está ocupado, cámbialo por `8502` en el comando y en el navegador. Para cerrar el servidor, pulsa `Ctrl+C`.)*
 
 ### Recorrido por la pantalla
@@ -196,6 +197,7 @@ Para evitar errores de entrada en el editor:
 | --- | --- | --- |
 | `ModuleNotFoundError: ... MiniJavaLexer` | Falta regenerar el parser ANTLR (está ignorado en Git). | Ejecuta `python src/parser/generate.py .venv/tools/antlr-4.13.2-complete.jar`. |
 | `UNSUPPORTED` al analizar código con `while`/`for` | No se activó la cota `k`. | Activa **Activar límite de iteraciones (k)** en la UI o pasa `-k 2` en la CLI. |
-| `INFRASTRUCTURE_ERROR` al generar/correr JUnit | No se encuentra `javac`/`java` o el JAR de JUnit 5. | Verifica `javac -version` en el `PATH` y que exista `junit-platform-console-standalone-*.jar` en `.venv/tools/` (o configura `JUNIT_CONSOLE_JAR`). |
+| `INFRASTRUCTURE_ERROR` al generar o ejecutar JUnit | Puede faltar el JDK o el JAR de JUnit 5, agotarse el tiempo o producirse una excepción antes de `assertEquals`. | Revisa el diagnóstico. Si indica `/ by zero`, comprueba la división en la versión modificada. Verifica también `javac -version` y la ruta del JAR en `.venv/tools/` o `JUNIT_CONSOLE_JAR`. |
+| `COMPILATION_ERROR` al ejecutar la misma prueba contra un método renombrado | La prueba invoca el nombre original. | Expón la misma firma en ambas versiones para ejecutar la prueba sin editarla. |
 | `JAVA_DIVERGED` o `NOT_REPRESENTABLE_IN_JAVA` | El contraejemplo matemático excede `int` de 32 bits o produce desbordamiento en Java. | Comportamiento esperado: SemanticGuard conserva el testigo del modelo matemático y evita emitir un test JUnit engañoso. |
 | Puerto `8501` ocupado al iniciar Streamlit | Otra instancia ya está corriendo. | Cambia `--server.port=8501` por `--server.port=8502`. |
