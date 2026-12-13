@@ -73,3 +73,4 @@ class PipelineReport(JsonModel):
     selected_proposal_index: int | None = None
     diagnostics: tuple[StageDiagnostic, ...] = ()
     skipped_stages: tuple[str, ...] = ()
+    max_loop_iterations: int | None = None

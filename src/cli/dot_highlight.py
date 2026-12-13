@@ -1,11 +1,13 @@
-"""CFG Graphviz DOT rendering with optional execution path highlighting."""
+"""CFG Graphviz DOT rendering with optional execution path highlighting (v1 and v2)."""
 
 from __future__ import annotations
+
+from collections import Counter
 
 from graphviz import Digraph, escape
 
 from src.contracts import ast_nodes as ast
-from src.contracts.cfg_models import ControlFlowGraph
+from src.contracts.cfg_models import ControlFlowGraph, ControlFlowGraphV2
 
 
 def _scalar(value: object) -> str:
@@ -49,14 +51,23 @@ def render_highlighted_cfg_dot(
     accent_fill: str = "#FDE2E1",
     accent_border: str = "#D93025",
     accent_font: str = "#A50E0E",
+    truncated_reason: str | None = None,
 ) -> str:
-    """Render a CFG in DOT format highlighting ``highlighted_blocks`` and their edges."""
+    """Render a CFG in DOT format highlighting ``highlighted_blocks`` and visit counts."""
     dot = Digraph("CFG")
     dot.attr(label=escape(graph.function_name))
     keys = {block.block_id: f"n{i}" for i, block in enumerate(graph.blocks)}
     exits = set(graph.exit_block_ids)
-    visited = set(highlighted_blocks)
-    traversed_edges = set(zip(highlighted_blocks, highlighted_blocks[1:]))
+    headers = {}
+    unreachable: set[str] = set()
+    if isinstance(graph, ControlFlowGraphV2):
+        headers = {loop.header_id: loop for loop in graph.loops}
+        unreachable = set(graph.unreachable_block_ids)
+    members = {header: set(loop.member_block_ids) for header, loop in headers.items()}
+
+    visit_counts = Counter(highlighted_blocks)
+    edge_counts = Counter(zip(highlighted_blocks, highlighted_blocks[1:]))
+    last_block = highlighted_blocks[-1] if highlighted_blocks else None
 
     for block in graph.blocks:
         label = [block.block_id]
@@ -64,13 +75,27 @@ def render_highlighted_cfg_dot(
             label.append("entrada")
         if block.block_id in exits:
             label.append("salida")
+        loop = headers.get(block.block_id)
+        shape = "box"
+        if loop is not None:
+            label.append(f"cabecera {loop.loop_id}")
+            shape = "diamond"
+        if block.block_id in unreachable:
+            label.append("inalcanzable")
+        visits = visit_counts.get(block.block_id, 0)
+        if visits > 1:
+            label.append(f"visitas: x{visits}")
+        if truncated_reason and block.block_id == last_block:
+            label.append(f"corte: {truncated_reason}")
         label.extend(_format_instruction(node) for node in block.instructions)
-        if block.block_id in visited:
+
+        style = "filled,dashed" if block.block_id in unreachable else "filled"
+        if visits > 0:
             dot.node(
                 keys[block.block_id],
                 escape("\n".join(label)),
-                shape="box",
-                style="filled",
+                shape=shape,
+                style=style,
                 fillcolor=accent_fill,
                 color=accent_border,
                 fontcolor=accent_font,
@@ -80,8 +105,8 @@ def render_highlighted_cfg_dot(
             dot.node(
                 keys[block.block_id],
                 escape("\n".join(label)),
-                shape="box",
-                style="filled",
+                shape=shape,
+                style=style,
                 fillcolor="#F8F9FA",
                 color="#9AA0A6",
             )
@@ -90,8 +115,21 @@ def render_highlighted_cfg_dot(
         label = edge.edge_type.value
         if edge.condition is not None:
             label += " " + _format_expr(edge.condition)
+        is_back_edge = edge.source_block_id in members.get(edge.target_block_id, ())
+        if is_back_edge:
+            label += " (regreso)"
+
         pair = (edge.source_block_id, edge.target_block_id)
-        if pair in traversed_edges:
+        traversals = edge_counts.get(pair, 0)
+        if traversals > 1:
+            label += f" [x{traversals}]"
+
+        attrs: dict[str, str] = {}
+        if is_back_edge:
+            attrs["style"] = "dashed"
+            attrs["constraint"] = "false"
+
+        if traversals > 0:
             dot.edge(
                 keys[edge.source_block_id],
                 keys[edge.target_block_id],
@@ -99,6 +137,7 @@ def render_highlighted_cfg_dot(
                 color=accent_border,
                 fontcolor=accent_font,
                 penwidth="2.2",
+                **attrs,
             )
         else:
             dot.edge(
@@ -107,6 +146,7 @@ def render_highlighted_cfg_dot(
                 label=escape(label),
                 color="#9AA0A6",
                 fontcolor="#5F6368",
+                **attrs,
             )
 
     return dot.source
