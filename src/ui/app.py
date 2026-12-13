@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 import difflib
 from pathlib import Path
 import sys
@@ -63,6 +64,12 @@ def format_outcome_dict(outcome: dict) -> str:
     return str(outcome)
 
 
+def _format_repeat_summary(block_ids: tuple[str, ...]) -> str | None:
+    counts = Counter(block_ids)
+    repeated = [f"`{bid}` (×{cnt})" for bid, cnt in counts.items() if cnt > 1]
+    return ", ".join(repeated) if repeated else None
+
+
 def _render_diagnostics(report: PipelineReport) -> None:
     if not report.diagnostics:
         return
@@ -86,6 +93,9 @@ def _render_diagnostics(report: PipelineReport) -> None:
 
 
 def _render_verdict_and_testgen(report: PipelineReport) -> None:
+    if report.max_loop_iterations is not None:
+        st.caption(f"Cota de exploración de bucles aplicada: **k = {report.max_loop_iterations}**")
+
     if report.result is None:
         if report.mode is PipelineMode.REFACTOR and report.status.value == "COMPLETED" and not report.proposals:
             st.info("No se detectaron patrones refactorizables en el código proporcionado.")
@@ -93,9 +103,15 @@ def _render_verdict_and_testgen(report: PipelineReport) -> None:
 
     verdict = report.result.verdict.value
     if verdict == "EQUIVALENT":
-        st.success("**Veredicto: EQUIVALENT** — Ambas implementaciones conservan el mismo comportamiento en todos los caminos explorados.")
+        st.success(
+            "**Veredicto: EQUIVALENT** — Ambas implementaciones conservan el mismo comportamiento "
+            "en todos los caminos explorados."
+        )
     elif verdict == "NON_EQUIVALENT":
-        st.error("**Veredicto: NON_EQUIVALENT** — Se encontró un contraejemplo confirmado donde las dos versiones difieren.")
+        st.error(
+            "**Veredicto: NON_EQUIVALENT** — Se encontró un contraejemplo confirmado donde "
+            "las dos versiones difieren."
+        )
         ce = report.result.counterexample
         if ce is not None:
             ce_dict = ce.to_dict()
@@ -113,7 +129,10 @@ def _render_verdict_and_testgen(report: PipelineReport) -> None:
             c2.metric("Resultado Original (v1)", format_outcome_dict(ce_dict["original"]))
             c3.metric("Resultado Modificada (v2)", format_outcome_dict(ce_dict["modified"]))
     else:
-        st.warning("**Veredicto: UNKNOWN** — No fue posible concluir la equivalencia con certeza.")
+        st.warning(
+            "**Veredicto: UNKNOWN** — No fue posible concluir la equivalencia con certeza "
+            "(por ejemplo, se alcanzó la cota de iteraciones de un bucle o el presupuesto del solver)."
+        )
         for reason in report.result.reasons:
             st.write(f"- {reason}")
 
@@ -161,6 +180,9 @@ def _render_cfg_tab(report: PipelineReport) -> None:
             st.graphviz_chart(dot)
             if show_highlight and report.original.counterexample_trace:
                 st.caption("Ruta recorrida: " + " → ".join(report.original.counterexample_trace))
+                repeats = _format_repeat_summary(report.original.counterexample_trace)
+                if repeats:
+                    st.caption(f"Visitas repetidas: {repeats}")
         else:
             st.info("CFG no disponible para esta versión.")
 
@@ -178,6 +200,9 @@ def _render_cfg_tab(report: PipelineReport) -> None:
                 st.graphviz_chart(dot)
                 if show_highlight and mod.counterexample_trace:
                     st.caption("Ruta recorrida: " + " → ".join(mod.counterexample_trace))
+                    repeats = _format_repeat_summary(mod.counterexample_trace)
+                    if repeats:
+                        st.caption(f"Visitas repetidas: {repeats}")
             else:
                 st.info("CFG no disponible para esta versión.")
         else:
@@ -201,9 +226,18 @@ def _render_version_paths(artifacts: VersionArtifacts, prefix: str) -> None:
     )
     path = artifacts.paths[selected_idx]
     path_dict = path.to_dict()
+    outcome_dict = path_dict["outcome"]
 
-    st.markdown("**Resultado terminal:** `" + format_outcome_dict(path_dict["outcome"]) + "`")
+    st.markdown("**Resultado terminal:** `" + format_outcome_dict(outcome_dict) + "`")
     st.markdown("**Bloques recorridos:** " + " → ".join(f"`{b}`" for b in path.block_ids))
+    repeats = _format_repeat_summary(path.block_ids)
+    if repeats:
+        st.markdown(f"**Visitas repetidas en bucle:** {repeats}")
+
+    truncated_reason = None
+    if outcome_dict.get("kind") == "TruncatedOutcome":
+        truncated_reason = str(outcome_dict.get("reason", ""))
+        st.warning(f"Motivo de corte en bloque `{path.block_ids[-1]}`: `{truncated_reason}`")
 
     st.markdown("**Condiciones de camino (Path Condition):**")
     conditions = path_dict["state"]["path_condition"]
@@ -231,13 +265,23 @@ def _render_version_paths(artifacts: VersionArtifacts, prefix: str) -> None:
         st.caption("Sin escrituras SSA en este camino.")
 
     if artifacts.cfg is not None:
-        highlighted = render_highlighted_cfg_dot(
-            artifacts.cfg,
-            path.block_ids,
-            accent_fill="#E8F0FE",
-            accent_border="#1A73E8",
-            accent_font="#174EA6",
-        )
+        if truncated_reason is not None:
+            highlighted = render_highlighted_cfg_dot(
+                artifacts.cfg,
+                path.block_ids,
+                accent_fill="#FEF7E0",
+                accent_border="#E37400",
+                accent_font="#B06000",
+                truncated_reason=truncated_reason,
+            )
+        else:
+            highlighted = render_highlighted_cfg_dot(
+                artifacts.cfg,
+                path.block_ids,
+                accent_fill="#E8F0FE",
+                accent_border="#1A73E8",
+                accent_font="#174EA6",
+            )
         st.graphviz_chart(highlighted)
 
 
@@ -320,7 +364,8 @@ def main() -> None:
     )
     st.title("SemanticGuard Workbench")
     st.caption(
-        "Análisis simbólico, validación de equivalencia con Z3, refactorización segura y generación JUnit 5."
+        "Análisis simbólico, bucles acotados, validación de equivalencia con Z3, "
+        "refactorización segura y generación JUnit 5."
     )
 
     if "mode" not in st.session_state:
@@ -329,6 +374,12 @@ def main() -> None:
         st.session_state["v1_source"] = PRESETS[0].v1
     if "v2_source" not in st.session_state:
         st.session_state["v2_source"] = PRESETS[0].v2
+    if "enable_loop_bound" not in st.session_state:
+        st.session_state["enable_loop_bound"] = PRESETS[0].default_loop_bound is not None
+    if "loop_bound_k" not in st.session_state:
+        st.session_state["loop_bound_k"] = (
+            PRESETS[0].default_loop_bound if PRESETS[0].default_loop_bound is not None else 2
+        )
 
     with st.sidebar:
         st.header("Configuración")
@@ -345,6 +396,9 @@ def main() -> None:
             st.session_state["mode"] = preset.mode
             st.session_state["v1_source"] = preset.v1
             st.session_state["v2_source"] = preset.v2
+            st.session_state["enable_loop_bound"] = preset.default_loop_bound is not None
+            if preset.default_loop_bound is not None:
+                st.session_state["loop_bound_k"] = preset.default_loop_bound
             st.session_state.pop("last_report", None)
 
         st.divider()
@@ -360,7 +414,28 @@ def main() -> None:
             key="mode_radio",
         )
         st.session_state["mode"] = mode_choice
-        timeout_ms = st.slider("Tiempo máximo Z3 (ms)", min_value=500, max_value=15000, value=5000, step=500)
+
+        st.divider()
+        st.subheader("Cota de bucles (Fase 2)")
+        use_loop_bound = st.checkbox(
+            "Activar límite de iteraciones (k)",
+            key="enable_loop_bound",
+            help="Requerido para funciones con bucles while/for.",
+        )
+        loop_k_value = st.number_input(
+            "Límite máximo de iteraciones (k)",
+            min_value=0,
+            max_value=50,
+            step=1,
+            disabled=not use_loop_bound,
+            key="loop_bound_k",
+        )
+        active_loop_bound: int | None = int(loop_k_value) if use_loop_bound else None
+
+        st.divider()
+        timeout_ms = st.slider(
+            "Tiempo máximo Z3 (ms)", min_value=500, max_value=15000, value=5000, step=500
+        )
         method_filter = st.text_input("Método específico (opcional)", value="", key="method_filter")
 
     if st.session_state["mode"] == "compare":
@@ -378,6 +453,7 @@ def main() -> None:
                 v2_text,
                 function_name=method_filter.strip() or None,
                 timeout_ms=timeout_ms,
+                max_loop_iterations=active_loop_bound,
             )
     else:
         col_left, col_right = st.columns(2)
@@ -391,6 +467,7 @@ def main() -> None:
                 v1_text,
                 proposal_index=0,
                 timeout_ms=timeout_ms,
+                max_loop_iterations=active_loop_bound,
             )
         current_report: PipelineReport | None = st.session_state.get("last_report")
         with col_right:
@@ -417,6 +494,7 @@ def main() -> None:
                         v1_text,
                         proposal_index=chosen_idx,
                         timeout_ms=timeout_ms,
+                        max_loop_iterations=active_loop_bound,
                     )
                     current_report = st.session_state["last_report"]
                 if current_report.modified is not None:
